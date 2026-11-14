@@ -1,0 +1,11 @@
+# Block direct web access to sensitive files (Apache).
+<FilesMatch "(config\.php|db\.sql)$">
+  Require all denied
+</FilesMatch>
+
+# Block the lib/ folder from being hit directly, whether the app sits at the site
+# root (example.com/lib/…) or in a subfolder (example.com/stock/lib/…).
+RedirectMatch 403 ^/(.*/)?lib/.*\.php$
+
+# A git clone keeps its history in .git/, which is not for the web.
+RedirectMatch 404 /\.git(/|$)

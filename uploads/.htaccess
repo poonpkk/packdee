@@ -1,0 +1,6 @@
+# Uploaded files are images only. Block direct access to any server-side
+# script here (defense in depth). NOTE: no "php_flag" — it's invalid under
+# PHP-FPM/suPHP and causes a 500 on the whole folder.
+<FilesMatch "\.(php|phtml|phar|phps|cgi|pl|py|sh|html?)$">
+  Require all denied
+</FilesMatch>

@@ -1,0 +1,20 @@
+# Your settings, including the database password. install.php writes it.
+config.php
+
+# Uploaded item and label photos (keep the folder and its rules, not the images)
+uploads/*
+!uploads/.htaccess
+!uploads/index.html
+
+# Local data folder, if you add one
+data/*
+!data/.htaccess
+!data/index.html
+
+# Local tooling
+.claude/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.log
