@@ -31,7 +31,7 @@
   var app = document.getElementById('pkApp');
   if (!app) return;
   var D = JSON.parse(document.getElementById('pkData').textContent);
-  var esc = QP.esc;
+  var esc = QP.esc, T = QP.t;
   function $(id) { return document.getElementById(id); }
   var sheetEl = $('pkSheet'), toastEl = $('pkToast'), overEl = $('pkCamOver'), sayEl = $('pkSay');
 
@@ -110,7 +110,7 @@
     }).then(function (r) {
       return r.text().then(function (raw) {
         try { return JSON.parse(raw); }
-        catch (e) { return { ok: false, error: 'Couldn’t pack. Try again.' }; }
+        catch (e) { return { ok: false, error: T('js.pack.err_pack_retry') }; }
       });
     });
   }
@@ -118,7 +118,7 @@
   // ---------- camera (assets/scanner.js) ----------
   var qr = null;
   function startCam() {
-    if (!QP.scanner) { S.camera = 'blocked'; S.camErr = 'Scanner didn’t load. Reload.'; renderCam(); return; }
+    if (!QP.scanner) { S.camera = 'blocked'; S.camErr = T('js.pack.err_scanner_load'); renderCam(); return; }
     qr = QP.scanner({
       host: $('pkReader'), frame: document.querySelector('#pkCam .pk-frame'),
       onCode: function (text) { handleCode(text); },
@@ -208,9 +208,9 @@
     var mine = S.today.list.filter(function (p) { return p.tracking === code; })[0];
     if (mine) {
       heldIsDup(code, {
-        tracking: code, status_label: 'Packed', when: mine.packed_at, who: mine.who, source: mine.source,
+        tracking: code, status_label: T('status.packed'), when: mine.packed_at, who: mine.who, source: mine.source,
         summary: mine.lines.map(function (l) { return l.qty + ' × ' + l.name; }).join(', '),
-        message: 'Packed today · Order #' + mine.order_id
+        message: T('js.pack.dup_today', { id: mine.order_id })
       });
       return;
     }
@@ -251,11 +251,11 @@
                     from: 0, q: gap > 20 ? 40 : 20, err: null });     // no shelf pre-picked: chosen on purpose
       }
       else if (d.reason === 'location' || d.reason === 'item') openSheet({ type: 'stale', msg: d.error });
-      else { toast(d.error || 'Couldn’t pack.', { err: true }); render(); }
+      else { toast(d.error || T('js.pack.err_pack'), { err: true }); render(); }
       return d;
     }).catch(function () {
       S.busy = false; camFlag('miss'); QP.error(); trace(tracking || 'no label', 'offline');
-      toast('Offline. Nothing packed.', { err: true }); render();
+      toast(T('js.pack.offline_pack'), { err: true }); render();
     });
   }
 
@@ -273,7 +273,7 @@
     camFlag('hit');
     S.held = null; S.heldNote = null; S.heldSlip = null;
     // The flash carries the running count, so the total is visible without looking down.
-    S.flash = { text: linesText(rec.lines), trk: d.tracking || 'No label', n: S.today.parcels };
+    S.flash = { text: linesText(rec.lines), trk: d.tracking || T('js.pack.no_label'), n: S.today.parcels };
     clearTimeout(flashTimer);
     flashTimer = setTimeout(function () { S.flash = null; renderCam(); }, 900);   // a caption, not a cover: the next label can be scanned straight away
     QP.lock(); QP.success();
@@ -286,7 +286,7 @@
     S.busy = true;
     post(D.api.cancel, { order_id: rec.order_id, undo: 1 }).then(function (d) {
       S.busy = false;
-      if (!d.ok) { QP.error(); toast(d.error || 'Couldn’t undo.', { err: true }); render(); return; }
+      if (!d.ok) { QP.error(); toast(d.error || T('js.pack.err_undo'), { err: true }); render(); return; }
       (d.returned || []).forEach(function (r) {
         var it = items[r.item_id];
         if (it && it.loc.id === r.location_id && r.left_here != null) it.loc.qty = r.left_here;
@@ -298,10 +298,10 @@
       if (S.last === rec) S.last = null;
       if (rec.tracking && rec.tracking === lastCode) lastDone = false;   // scanning it again is allowed now
       QP.tick();
-      toast('Undone · ' + linesText(rec.lines));
+      toast(T('js.pack.undone', { what: linesText(rec.lines) }));
       if (S.sheet && S.sheet.type === 'today') renderSheet();
       render();
-    }).catch(function () { S.busy = false; QP.error(); toast('Offline. Nothing changed.', { err: true }); render(); });
+    }).catch(function () { S.busy = false; QP.error(); toast(T('js.pack.offline_undo'), { err: true }); render(); });
   }
 
   // ---------- sheets (the camera is paused while one is open) ----------
@@ -323,66 +323,66 @@
     var sh = S.sheet;
     if (!sh) { sheetEl.innerHTML = ''; return; }
     if (sh.type === 'dupalert') { sheetEl.innerHTML = ''; return; }   // QP.dupAlert draws its own full screen
-    var h = '', paused = '<span class="pk-paused">' + QP.icon('pause') + ' Camera paused</span>';
+    var h = '', paused = '<span class="pk-paused">' + QP.icon('pause') + ' ' + esc(T('js.pack.cam_paused')) + '</span>';
     if (sh.type === 'rack') {
-      h = paused + '<div class="pk-band err"><span class="pk-badge">' + QP.icon('qr') + '</span><div><h2>Rack label</h2>' +
-          '<p>Scan the shipping label instead.</p></div></div>' +
-          '<div class="qp-acts"><button type="button" class="btn primary" data-act="close">Keep scanning</button></div>';
+      h = paused + '<div class="pk-band err"><span class="pk-badge">' + QP.icon('qr') + '</span><div><h2>' + esc(T('js.pack.rack_h')) + '</h2>' +
+          '<p>' + esc(T('js.pack.rack_p')) + '</p></div></div>' +
+          '<div class="qp-acts"><button type="button" class="btn primary" data-act="close">' + esc(T('js.pack.keep_scanning')) + '</button></div>';
     } else if (sh.type === 'short') {
       var it = items[sh.s.item_id];
-      h = paused + '<div class="pk-band warn"><span class="pk-badge">' + QP.icon('alert') + '</span><div><h2>' + esc(sh.s.label) + ' has ' + sh.s.have + ' left</h2>' +
-          '<p>Needs ' + sh.s.need + '. Refill to pack this parcel.</p></div></div>';
+      h = paused + '<div class="pk-band warn"><span class="pk-badge">' + QP.icon('alert') + '</span><div><h2>' + esc(T('js.pack.short_h', { loc: sh.s.label, n: sh.s.have })) + '</h2>' +
+          '<p>' + esc(T('js.pack.short_p', { n: sh.s.need })) + '</p></div></div>';
       if (it && it.from.length) {
-        h += '<div><div class="pk-lbl">Take from</div><div class="qp-chips">' + it.from.map(function (l) {
+        h += '<div><div class="pk-lbl">' + esc(T('js.pack.take_from')) + '</div><div class="qp-chips">' + it.from.map(function (l) {
               return chip('sh-from', l.label, l.qty, l.id === sh.from, 'data-loc="' + l.id + '"', l.qty <= 0);
             }).join('') + '</div></div>' +
-            '<div><div class="pk-lbl">How many</div><div class="qp-chips">' + [10, 20, 40].map(function (q) {   // 40 = a full rack
+            '<div><div class="pk-lbl">' + esc(T('js.pack.how_many')) + '</div><div class="qp-chips">' + [10, 20, 40].map(function (q) {   // 40 = a full rack
               return chip('sh-q', '+' + q, null, q === sh.q, 'data-q="' + q + '"', false);
             }).join('') + '</div></div>' +
             (function () {
               // The same before → after the Refill confirm shows, once a shelf is chosen.
               var f = it.from.filter(function (l) { return l.id === sh.from; })[0];
-              if (!f) return '<p class="note">Choose where to take from.</p>';
-              if (sh.q > f.qty) return '<p class="qp-err">' + 'Only ' + f.qty + ' at ' + esc(f.label) + '.</p>';
+              if (!f) return '<p class="note">' + esc(T('js.pack.choose_from')) + '</p>';
+              if (sh.q > f.qty) return '<p class="qp-err">' + esc(T('js.pack.only_at', { n: f.qty, loc: f.label })) + '</p>';
               return '<div class="rf-cf">' +
-                '<div class="rf-cf-row"><span class="k">From</span><b>' + esc(f.label) + '</b><span class="n">' + f.qty + ' → <b>' + (f.qty - sh.q) + '</b></span></div>' +
+                '<div class="rf-cf-row"><span class="k">' + esc(T('js.pack.from')) + '</span><b>' + esc(f.label) + '</b><span class="n">' + f.qty + ' → <b>' + (f.qty - sh.q) + '</b></span></div>' +
                 '<div class="rf-cf-arrow">' + QP.icon('down') + ' ' + sh.q + '</div>' +
-                '<div class="rf-cf-row"><span class="k">To</span><b>' + esc(sh.s.label) + '</b><span class="n">' + sh.s.have + ' → <b>' + (sh.s.have + sh.q) + '</b></span></div></div>';
+                '<div class="rf-cf-row"><span class="k">' + esc(T('js.pack.to')) + '</span><b>' + esc(sh.s.label) + '</b><span class="n">' + sh.s.have + ' → <b>' + (sh.s.have + sh.q) + '</b></span></div></div>';
             })() +
             (sh.err ? '<p class="qp-err">' + esc(sh.err) + '</p>' : '') +
             '<div class="qp-acts"><button type="button" class="btn primary" data-act="sh-go"' + (sh.from ? '' : ' disabled') + '>' +
-              'Move ' + sh.q + ' and pack</button>' +
-            '<button type="button" class="btn" data-act="close">Skip</button></div>';
+              esc(T('js.pack.move_pack', { n: sh.q })) + '</button>' +
+            '<button type="button" class="btn" data-act="close">' + esc(T('js.pack.skip')) + '</button></div>';
       } else {
-        h += '<p class="note">No other stock to refill from.</p>' +
-             '<div class="qp-acts"><button type="button" class="btn" data-act="close">Close</button></div>';
+        h += '<p class="note">' + esc(T('js.pack.no_other_stock')) + '</p>' +
+             '<div class="qp-acts"><button type="button" class="btn" data-act="close">' + esc(T('common.close')) + '</button></div>';
       }
     } else if (sh.type === 'stale') {
-      h = '<div class="pk-band err"><span class="pk-badge">' + QP.icon('refresh') + '</span><div><h2>Something changed</h2><p>' + esc(sh.msg) + '</p></div></div>' +
-          '<div class="qp-acts"><button type="button" class="btn primary" data-act="reload">Reload</button>' +
-          '<button type="button" class="btn" data-act="close">Close</button></div>';
+      h = '<div class="pk-band err"><span class="pk-badge">' + QP.icon('refresh') + '</span><div><h2>' + esc(T('js.pack.stale_h')) + '</h2><p>' + esc(sh.msg) + '</p></div></div>' +
+          '<div class="qp-acts"><button type="button" class="btn primary" data-act="reload">' + esc(T('js.pack.reload')) + '</button>' +
+          '<button type="button" class="btn" data-act="close">' + esc(T('common.close')) + '</button></div>';
     } else if (sh.type === 'type') {
-      h = '<h2>Label won’t scan?</h2>' +
-          '<label class="qp-field">Tracking number' +
+      h = '<h2>' + esc(T('js.pack.type_h')) + '</h2>' +
+          '<label class="qp-field">' + esc(T('js.pack.tracking')) +
           '<input type="text" id="pkTyped" class="pk-mono" autocomplete="off" autocapitalize="characters" placeholder="JTTH…" value="' + esc(sh.val || '') + '"></label>' +
-          '<button type="button" class="btn" data-act="photo">' + (sh.slip ? QP.icon('tick') + ' Photo added' : QP.icon('camera') + ' Add label photo') + '</button>' +
+          '<button type="button" class="btn" data-act="photo">' + (sh.slip ? QP.icon('tick') + ' ' + esc(T('js.pack.photo_added')) : QP.icon('camera') + ' ' + esc(T('js.pack.add_photo'))) + '</button>' +
           (sh.err ? '<p class="qp-err">' + esc(sh.err) + '</p>' : '') +
-          '<div class="qp-acts"><button type="button" class="btn primary" data-act="type-go">Use number</button>' +
-          '<button type="button" class="btn" data-act="rescan">' + QP.icon('scan') + ' Scan</button></div>';
+          '<div class="qp-acts"><button type="button" class="btn primary" data-act="type-go">' + esc(T('js.pack.use_number')) + '</button>' +
+          '<button type="button" class="btn" data-act="rescan">' + QP.icon('scan') + ' ' + esc(T('common.scan')) + '</button></div>';
     } else if (sh.type === 'nolabel') {
       var s = src();
-      h = '<h2>Pack without a label</h2><p>' + esc(linesText(boxLines())) + ' · ' + esc(s.label) +
-          '</p><p class="note">Count can’t verify it without a tracking number.</p>' +
-          '<label class="qp-field">Note' +
-          '<input type="text" id="pkNote" maxlength="120"' + (s.prompt_note ? ' required' : '') + ' placeholder="Walk-in, LINE order" value="' + esc(sh.val || '') + '"></label>' +
+      h = '<h2>' + esc(T('js.pack.nolabel_h')) + '</h2><p>' + esc(linesText(boxLines())) + ' · ' + esc(s.label) +
+          '</p><p class="note">' + esc(T('js.pack.nolabel_note')) + '</p>' +
+          '<label class="qp-field">' + esc(T('common.note')) +
+          '<input type="text" id="pkNote" maxlength="120"' + (s.prompt_note ? ' required' : '') + ' placeholder="' + esc(T('js.pack.note_ph')) + '" value="' + esc(sh.val || '') + '"></label>' +
           (sh.err ? '<p class="qp-err">' + esc(sh.err) + '</p>' : '') +
-          '<div class="qp-acts"><button type="button" class="btn primary" data-act="nolabel-go">Pack</button>' +
-          '<button type="button" class="btn" data-act="close">Cancel</button></div>';
+          '<div class="qp-acts"><button type="button" class="btn primary" data-act="nolabel-go">' + esc(T('js.pack.pack')) + '</button>' +
+          '<button type="button" class="btn" data-act="close">' + esc(T('common.cancel')) + '</button></div>';
     } else if (sh.type === 'src') {
-      h = '<h2>Source</h2><div class="pk-srclist">' + D.sources.map(function (s) {
+      h = '<h2>' + esc(T('common.source')) + '</h2><div class="pk-srclist">' + D.sources.map(function (s) {
             return '<button type="button" class="pk-srcrow' + (s.label === S.source ? ' on' : '') + '" data-act="src-pick" data-src="' + esc(s.label) + '">' +
                    srcMark(s) + '<b>' + esc(s.label) + '</b>' +
-                   '<small>' + (s.require_tracking ? 'Label required' : 'Label optional') + '</small></button>';
+                   '<small>' + esc(T(s.require_tracking ? 'js.pack.label_required' : 'js.pack.label_optional')) + '</small></button>';
           }).join('') + '</div>';
     } else if (sh.type === 'today') {
       var list = S.today.list, tot = {}, order = [];
@@ -399,18 +399,18 @@
           }).join('') + '</ul>' : '';
       var row = function (p, i) {
         return '<div class="pk-li"><span class="t">' + esc(hhmm(p.packed_at)) + '</span>' +
-               '<span class="w"><b>' + esc(linesText(p.lines)) + '</b><code>' + esc(p.tracking || 'No label') + ' · ' + esc(p.source) +
+               '<span class="w"><b>' + esc(linesText(p.lines)) + '</b><code>' + esc(p.tracking || T('js.pack.no_label')) + ' · ' + esc(p.source) +
                (p.who ? ' · ' + esc(p.who) : '') + '</code></span>' +
-               '<button type="button" class="btn sm" data-act="undo-i" data-i="' + i + '">Undo</button></div>';
+               '<button type="button" class="btn sm" data-act="undo-i" data-i="' + i + '">' + esc(T('common.undo')) + '</button></div>';
       };
-      h = '<div class="pk-sheethead"><h2>Scan history<small>Today · ' + S.today.parcels + (S.today.parcels === 1 ? ' parcel' : ' parcels') +
-          ' · ' + S.today.units + (S.today.units === 1 ? ' unit' : ' units') + '</small></h2>' +
-          '<button type="button" class="btn sm" data-act="close">Close</button></div>' + sum +
+      h = '<div class="pk-sheethead"><h2>' + esc(T('js.pack.history')) + '<small>' + esc(T('common.today')) + ' · ' + esc(T('common.parcels', { n: S.today.parcels })) +
+          ' · ' + esc(T('common.units', { n: S.today.units })) + '</small></h2>' +
+          '<button type="button" class="btn sm" data-act="close">' + esc(T('common.close')) + '</button></div>' + sum +
           '<div class="pk-list">' + (list.length ? sessions(list).map(function (g) {
-            return '<div class="pk-sess">' + esc(g.span) + ' · ' + g.rows.length + (g.rows.length === 1 ? ' parcel' : ' parcels') + '</div>' +
+            return '<div class="pk-sess">' + esc(g.span) + ' · ' + esc(T('common.parcels', { n: g.rows.length })) + '</div>' +
                    g.rows.map(function (r) { return row(r.p, r.i); }).join('');
-          }).join('') : '<p class="note">Nothing packed yet.</p>') + '</div>' +
-          '<p class="note">Undo returns units to their rack. Customer returns: Orders → Returned.</p>';
+          }).join('') : '<p class="note">' + esc(T('js.pack.nothing_yet')) + '</p>') + '</div>' +
+          '<p class="note">' + esc(T('js.pack.history_note')) + '</p>';
     }
     sheetEl.innerHTML = '<div class="qp-scrim" data-act="scrim"><div class="qp-sheet" role="dialog" aria-modal="true">' + h + '</div></div>';
     var f = sheetEl.querySelector('#pkTyped, #pkNote');
@@ -433,7 +433,7 @@
   }
   function renderTop() {
     var s = src();
-    app.querySelector('.pk-src .t').textContent = s.label || 'Source';
+    app.querySelector('.pk-src .t').textContent = s.label || T('common.source');
     app.querySelector('.pk-src .sl').innerHTML = srcMark(s);
   }
 
@@ -443,24 +443,24 @@
     cam.classList.toggle('off', S.camera === 'blocked');
     cam.setAttribute('aria-busy', S.busy ? 'true' : 'false');
     var say;
-    if (S.camera === 'blocked') say = 'Camera is off<small>Allow camera access, or tap ? to type the number.</small>';
-    else if (S.sheet) say = 'Camera paused';
-    else if (S.busy) say = 'Packing…';
-    else if (S.flash) say = QP.icon('tick') + ' Packed · ' + esc(S.flash.text);
+    if (S.camera === 'blocked') say = esc(T('js.pack.cam_off')) + '<small>' + esc(T('js.pack.cam_off_hint')) + '</small>';
+    else if (S.sheet) say = esc(T('js.pack.cam_paused'));
+    else if (S.busy) say = esc(T('js.pack.packing'));
+    else if (S.flash) say = QP.icon('tick') + ' ' + esc(T('js.pack.packed_caption', { what: S.flash.text }));
     else if (S.held) say = '';
-    else if (ls.length) say = 'Scan the shipping label<small>Packs ' + esc(linesText(ls)) + '</small>';
-    else say = 'Scan the shipping label<small>Tap what’s in this box first</small>';
+    else if (ls.length) say = esc(T('js.pack.scan_label')) + '<small>' + esc(T('js.pack.packs', { what: linesText(ls) })) + '</small>';
+    else say = esc(T('js.pack.scan_label')) + '<small>' + esc(T('js.pack.tap_first')) + '</small>';
     sayEl.innerHTML = say;
     sayEl.classList.toggle('ok', !!S.flash && !S.busy && !S.sheet && S.camera !== 'blocked');
 
     var over = '';
     if (S.held && !S.sheet) {
-      over += '<div class="pk-held"><p>Label <code>' + esc(short(S.held)) + '</code> · tap what’s inside, then Pack' +
+      over += '<div class="pk-held"><p>' + esc(T('js.pack.held_label')) + ' <code>' + esc(short(S.held)) + '</code> · ' + esc(T('js.pack.held_hint')) +
               (S.heldNote ? '<br><small>' + esc(S.heldNote) + '</small>' : '') + '</p>' +
-              '<button type="button" class="btn primary" data-act="held-pack"' + (ls.length ? '' : ' disabled') + '>Pack</button>' +
-              '<button type="button" class="btn" data-act="held-drop" aria-label="Drop this label">' + QP.icon('x') + '</button></div>';
+              '<button type="button" class="btn primary" data-act="held-pack"' + (ls.length ? '' : ' disabled') + '>' + esc(T('js.pack.pack')) + '</button>' +
+              '<button type="button" class="btn" data-act="held-drop" aria-label="' + esc(T('js.pack.drop_label')) + '">' + QP.icon('x') + '</button></div>';
     } else if (!src().require_tracking && !S.sheet && !S.busy) {
-      over += '<button type="button" class="pk-nolabel" data-act="nolabel"' + (ls.length ? '' : ' disabled') + '>Pack without label</button>';
+      over += '<button type="button" class="pk-nolabel" data-act="nolabel"' + (ls.length ? '' : ' disabled') + '>' + esc(T('js.pack.nolabel_btn')) + '</button>';
     }
     overEl.innerHTML = over;
   }
@@ -471,16 +471,16 @@
       var where = esc(it.loc.label);
       return '<div class="pk-tile' + (q ? ' sel' : '') + (low ? ' low' : '') + (!it.loc.is_bay ? ' offbay' : '') + '"' +
         (it.color ? ' style="--sc:' + esc(it.color) + '"' : '') + '>' +
-        '<button type="button" class="main" data-act="tile" data-id="' + id + '" aria-label="' + esc(it.name) + (q ? ', ' + q + ' in the box' : '') + '">' +
+        '<button type="button" class="main" data-act="tile" data-id="' + id + '" aria-label="' + esc(it.name) + (q ? ', ' + esc(T('js.pack.in_box_n', { n: q })) : '') + '">' +
           '<span class="nm">' + esc(it.name) + '</span><span class="rk">' + where + '</span>' +
-          '<span class="pk-q">' + (+it.loc.qty || 0) + '<small>left</small></span></button>' +
-        (q ? '<div class="step"><button type="button" data-act="sub" data-id="' + id + '" aria-label="Remove one">' + QP.icon('minus') + '</button>' +
-             '<b>×' + q + '</b><button type="button" data-act="plus" data-id="' + id + '" aria-label="Add one">' + QP.icon('plus') + '</button></div>' : '') +
+          '<span class="pk-q">' + (+it.loc.qty || 0) + '<small>' + esc(T('js.pack.left')) + '</small></span></button>' +
+        (q ? '<div class="step"><button type="button" data-act="sub" data-id="' + id + '" aria-label="' + esc(T('js.pack.remove_one')) + '">' + QP.icon('minus') + '</button>' +
+             '<b>×' + q + '</b><button type="button" data-act="plus" data-id="' + id + '" aria-label="' + esc(T('js.pack.add_one')) + '">' + QP.icon('plus') + '</button></div>' : '') +
       '</div>';
     }).join('');
     var ls = boxLines();
     var sum = $('pkSum');
-    sum.textContent = ls.length ? linesText(ls) : 'Tap each item';
+    sum.textContent = ls.length ? linesText(ls) : T('js.pack.tap_each');
     sum.classList.toggle('empty', !ls.length);
     $('pkClear').hidden = !ls.length;
   }
@@ -493,11 +493,11 @@
   }
   function renderStrip() {
     var l = S.last || lastMine();
-    $('pkLast').innerHTML = '<span class="txt"><span class="pk-lbl">Last scanned</span>' + (l
-        ? '<b>' + esc(linesText(l.lines)) + '</b><code>' + esc(l.tracking ? short(l.tracking) : 'No label') + ' · ' + esc(hhmm(l.packed_at)) + '</code>'
-        : '<span class="idle">Nothing yet</span>') + '</span>' +
-      (S.last ? '<button type="button" class="btn sm" data-act="undo-last">Undo</button>' : '');
-    $('pkToday').innerHTML = '<span class="pk-lbl">Scan history</span><span class="n"><b>' + S.today.parcels + '</b> today</span>' + QP.icon('chevron');
+    $('pkLast').innerHTML = '<span class="txt"><span class="pk-lbl">' + esc(T('js.pack.last')) + '</span>' + (l
+        ? '<b>' + esc(linesText(l.lines)) + '</b><code>' + esc(l.tracking ? short(l.tracking) : T('js.pack.no_label')) + ' · ' + esc(hhmm(l.packed_at)) + '</code>'
+        : '<span class="idle">' + esc(T('js.pack.nothing_yet_short')) + '</span>') + '</span>' +
+      (S.last ? '<button type="button" class="btn sm" data-act="undo-last">' + esc(T('common.undo')) + '</button>' : '');
+    $('pkToday').innerHTML = '<span class="pk-lbl">' + esc(T('js.pack.history')) + '</span><span class="n">' + esc(T('js.pack.today_n', { n: '\u0000' })).replace('\u0000', '<b>' + S.today.parcels + '</b>') + '</span>' + QP.icon('chevron');
   }
 
   function render() { renderTop(); renderCam(); renderTiles(); renderStrip(); }
@@ -529,7 +529,7 @@
       case 'photo': $('pkSlipFile').click(); break;
       case 'type-go': {
         var v = ($('pkTyped').value || '').trim().toUpperCase();
-        if (v.length < 6) { sh.val = v; sh.err = 'Enter the full tracking number.'; QP.error(); renderSheet(); break; }
+        if (v.length < 6) { sh.val = v; sh.err = T('js.pack.err_full_tracking'); QP.error(); renderSheet(); break; }
         var slip = sh.slip || null;
         S.sheet = null; sheetEl.innerHTML = ''; resumeCam();
         handleCode(v, { typed: true, slip: slip });
@@ -538,7 +538,7 @@
       case 'nolabel': openSheet({ type: 'nolabel' }); break;
       case 'nolabel-go': {
         var note = ($('pkNote').value || '').trim();
-        if (src().prompt_note && !note) { sh.err = 'Add a note.'; sh.val = note; renderSheet(); break; }
+        if (src().prompt_note && !note) { sh.err = T('js.pack.err_note'); sh.val = note; renderSheet(); break; }
         var lsn = boxLines();
         closeSheet();
         if (lsn.length) pack(null, lsn, { note: note });
@@ -557,13 +557,13 @@
         var it = items[sh.s.item_id];
         el.disabled = true;
         post(D.api.move, { item_id: it.id, from_id: sh.from, to_id: sh.s.location_id, qty: sh.q }).then(function (r) {
-          if (!r.ok) { sh.err = r.error || 'Couldn’t move stock.'; QP.error(); renderSheet(); return; }
+          if (!r.ok) { sh.err = r.error || T('js.pack.err_move'); QP.error(); renderSheet(); return; }
           it.loc.qty = r.move.to.after;
           it.from.forEach(function (l) { if (l.id === r.move.from.id) l.qty = r.move.from.after; });
           var again = sh; closeSheet();
-          toast('Moved ' + r.move.qty + ' to ' + r.move.to.label);
+          toast(T('js.pack.moved', { n: r.move.qty, loc: r.move.to.label }));
           pack(again.trk, again.ls, again.o);   // the same parcel, no rescan
-        }).catch(function () { sh.err = 'Offline. Nothing moved.'; renderSheet(); });
+        }).catch(function () { sh.err = T('js.pack.offline_move'); renderSheet(); });
         break;
       }
     }
@@ -577,8 +577,8 @@
     var fd = new FormData(); fd.append('csrf', D.csrf); fd.append('slip', f);
     fetch(D.api.slip, { method: 'POST', credentials: 'same-origin', body: fd })
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d.ok) sh.slip = d.path; else sh.err = d.error || 'Photo didn’t upload.'; if (S.sheet === sh) renderSheet(); })
-      .catch(function () { sh.err = 'Photo didn’t upload.'; if (S.sheet === sh) renderSheet(); });
+      .then(function (d) { if (d.ok) sh.slip = d.path; else sh.err = d.error || T('js.pack.err_photo'); if (S.sheet === sh) renderSheet(); })
+      .catch(function () { sh.err = T('js.pack.err_photo'); if (S.sheet === sh) renderSheet(); });
     this.value = '';
   });
 

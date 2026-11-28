@@ -10,9 +10,9 @@
 require_once __DIR__ . '/../lib/stock.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.move.post_only')], 405);
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.move.expired')], 403);
 
 $pdo = db();
 try {
@@ -26,7 +26,7 @@ try {
     $toId   = (int)($body['to_id'] ?? 0);
     $qty    = (int)($body['qty'] ?? 0);
     $note   = trim((string)($body['note'] ?? '')) ?: null;
-    if ($itemId <= 0) json_out(['ok' => false, 'error' => 'Choose an item.'], 422);
+    if ($itemId <= 0) json_out(['ok' => false, 'error' => t('api.move.choose_item')], 422);
 
     $res = move_stock($pdo, $itemId, $fromId, $toId, $qty, $u, $note);
     json_out(['ok' => true, 'move' => $res]);
@@ -34,5 +34,5 @@ try {
     json_out(['ok' => false, 'error' => $e->getMessage()], 422);
 } catch (Throwable $e) {
     error_log('move: ' . $e->getMessage());
-    json_out(['ok' => false, 'error' => 'Couldn’t move stock. Nothing changed.'], 500);
+    json_out(['ok' => false, 'error' => t('api.move.failed')], 500);
 }

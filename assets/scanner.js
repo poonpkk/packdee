@@ -37,6 +37,8 @@
   // out means a product's retail barcode can never be taken for a parcel.
   var FORMATS = ['QRCode', 'Code128', 'Code39'];
   var NATIVE = { QRCode: 'qr_code', Code128: 'code_128', Code39: 'code_39' };
+  // UI text: QP.t('js.scanner.<k>') when the page sent it, else the English given here.
+  function T(k, en) { var s = QP.t ? QP.t('js.scanner.' + k) : ''; return s && s !== 'js.scanner.' + k ? s : en; }
   var MAX_SIDE = 1280;     // decode box is never bigger than this (px of camera image)
   var MIN_GAP = 50;        // ms between decodes: at most ~20 a second
   var MARGIN = 0.14;       // read a little outside the viewfinder too — aiming is never exact
@@ -110,10 +112,10 @@
 
   function camMessage(e) {
     var n = e && e.name;
-    if (n === 'NotAllowedError' || n === 'SecurityError') return 'Allow camera access.';
-    if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No camera found.';
-    if (n === 'NotReadableError' || n === 'AbortError') return 'Camera is busy. Close other apps.';
-    return (e && e.message) || 'Camera unavailable.';
+    if (n === 'NotAllowedError' || n === 'SecurityError') return T('allow', 'Allow camera access.');
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return T('none', 'No camera found.');
+    if (n === 'NotReadableError' || n === 'AbortError') return T('busy', 'Camera is busy. Close other apps.');
+    return T('unavailable', 'Camera unavailable.');
   }
 
   // ---------- one scanner per camera box ----------
@@ -222,7 +224,7 @@
       ctl.className = 'qs-ctl';
       if (levels.length > 1) {
         zoomBtn = document.createElement('button');
-        zoomBtn.type = 'button'; zoomBtn.className = 'qs-btn'; zoomBtn.setAttribute('aria-label', 'Zoom');
+        zoomBtn.type = 'button'; zoomBtn.className = 'qs-btn'; zoomBtn.setAttribute('aria-label', T('zoom', 'Zoom'));
         zoomBtn.textContent = fmtZoom(zoom);
         zoomBtn.addEventListener('click', function () {
           var i = levels.indexOf(zoom), next = levels[(i + 1) % levels.length];
@@ -232,7 +234,7 @@
       }
       if (torchOk) {
         torchBtn = document.createElement('button');
-        torchBtn.type = 'button'; torchBtn.className = 'qs-btn'; torchBtn.setAttribute('aria-label', 'Light');
+        torchBtn.type = 'button'; torchBtn.className = 'qs-btn'; torchBtn.setAttribute('aria-label', T('light', 'Light'));
         torchBtn.setAttribute('aria-pressed', 'false');
         torchBtn.innerHTML = QP.icon ? QP.icon('flash') : '⚡';
         torchBtn.addEventListener('click', function () {
@@ -367,7 +369,7 @@
       stats.err = String((err && err.message) || err || '');
       running = false;
       releaseStream();
-      state('blocked', 'Scanner didn’t load. Reload.');
+      state('blocked', T('no_decoder', 'Scanner didn’t load. Reload.'));
     }
 
     // ----- public -----
@@ -376,7 +378,7 @@
       wanted = true;
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // beep on silent
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        wanted = false; state('blocked', 'Camera needs a secure (https) page.');
+        wanted = false; state('blocked', T('https', 'Camera needs a secure https page.'));
         return Promise.reject(new Error('no getUserMedia'));
       }
       state('starting');

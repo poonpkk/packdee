@@ -3,10 +3,10 @@
 require_once __DIR__ . '/../lib/orders.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.pick.post_only')], 405);
 
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.pick.expired')], 403);
 
 $itemId = (int)($body['item_id'] ?? 0);
 $locId  = (int)($body['location_id'] ?? 0);   // 0 = primary location
@@ -25,20 +25,20 @@ if ($slip !== null && strpos($slip, 'uploads/') !== 0) $slip = null;
 // a rack unpickable in the first place, so refuse it at the point of entry rather
 // than leaving bad data behind for the lookup to trip over.
 if (is_rack_code($tracking)) {
-    json_out(['ok' => false, 'error' => 'That is a rack label, not a shipping label. Scan the parcel\'s courier QR.'], 422);
+    json_out(['ok' => false, 'error' => t('api.pick.rack_code')], 422);
 }
 
 
-if ($itemId <= 0 || $qty <= 0) json_out(['ok' => false, 'error' => 'Invalid item or quantity.'], 400);
+if ($itemId <= 0 || $qty <= 0) json_out(['ok' => false, 'error' => t('api.pick.invalid')], 400);
 // Source is required for picks (so every pick is traceable).
-if ($type === 'pick' && $source === '') json_out(['ok' => false, 'error' => 'Please choose a source.'], 422);
+if ($type === 'pick' && $source === '') json_out(['ok' => false, 'error' => t('api.pick.choose_source')], 422);
 
 // If this source requires a tracking scan, enforce a tracking number or a slip photo.
 if ($type === 'pick' && $source !== '') {
     $rt = db()->prepare('SELECT require_tracking FROM pick_sources WHERE label = ? AND active = 1');
     $rt->execute([$source]);
     if ((int)$rt->fetchColumn() === 1 && $tracking === null && $slip === null) {
-        json_out(['ok' => false, 'error' => 'This source needs a shipping label scan or photo.'], 422);
+        json_out(['ok' => false, 'error' => t('api.pick.needs_label')], 422);
     }
 }
 
@@ -77,7 +77,7 @@ try {
     $st = $pdo->prepare('SELECT id, name, qty FROM items WHERE id = ? AND active = 1 FOR UPDATE');
     $st->execute([$itemId]);
     $item = $st->fetch();
-    if (!$item) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'Item not found.'], 404); }
+    if (!$item) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.pick.item_not_found')], 404); }
 
     // Resolve + lock the location this pick hits (primary when none given).
     if ($locId > 0) {
@@ -89,13 +89,13 @@ try {
         $ls->execute([$itemId]);
     }
     $loc = $ls->fetch();
-    if (!$loc) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'Location not found — rescan the QR.'], 404); }
+    if (!$loc) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.pick.loc_not_found')], 404); }
 
     $delta = $type === 'pick' ? -$qty : $qty;
     $newLocQty = $loc['qty'] + $delta;
     if ($newLocQty < 0) {
         $pdo->rollBack();
-        json_out(['ok' => false, 'error' => "Only {$loc['qty']} left at {$loc['label']} — can't pick {$qty}.", 'qty' => (int)$loc['qty']], 409);
+        json_out(['ok' => false, 'error' => t('api.pick.only_left', ['n' => (int)$loc['qty'], 'loc' => $loc['label'], 'qty' => $qty]), 'qty' => (int)$loc['qty']], 409);
     }
     $newQty = $item['qty'] + $delta;   // item total across locations
 
@@ -151,5 +151,5 @@ try {
               'order_id' => $orderId]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    json_out(['ok' => false, 'error' => 'Server error.'], 500);
+    json_out(['ok' => false, 'error' => t('api.pick.server')], 500);
 }

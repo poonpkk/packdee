@@ -62,13 +62,13 @@ $data = [
     'me'      => $u['name'],
 ];
 
-header_html('Pack', 'pack', null, ['body_class' => 'pk-page']);
+header_html(t('pack.title'), 'pack', null, ['body_class' => 'pk-page', 'i18n' => ['js.pack.', 'js.scanner.', 'common.', 'status.']]);
 ?>
 <div id="pkApp" class="pk" data-no-ptr>
   <div class="pk-cam" id="pkCam">
     <header class="pk-top">
-      <h1>Pack</h1>
-      <button type="button" class="pk-help" data-act="type" aria-label="Label won't scan? Type the tracking number" title="Label won't scan?">?</button>
+      <h1><?= te('pack.title') ?></h1>
+      <button type="button" class="pk-help" data-act="type" aria-label="<?= te('pack.help_aria') ?>" title="<?= te('pack.help_title') ?>">?</button>
       <button type="button" class="pk-src" data-act="src" aria-haspopup="true"><span class="sl"></span><span class="t">—</span> <?= icon('down') ?></button>
     </header>
     <div id="pkReader" class="pk-reader"></div>
@@ -78,8 +78,8 @@ header_html('Pack', 'pack', null, ['body_class' => 'pk-page']);
   </div>
 
   <div class="pk-panel">
-    <div class="pk-boxhead"><span class="pk-lbl">In box</span><span class="pk-sum" id="pkSum"></span>
-      <button type="button" class="pk-link" data-act="clear" id="pkClear" hidden>Clear</button></div>
+    <div class="pk-boxhead"><span class="pk-lbl"><?= te('pack.in_box') ?></span><span class="pk-sum" id="pkSum"></span>
+      <button type="button" class="pk-link" data-act="clear" id="pkClear" hidden><?= te('common.clear') ?></button></div>
     <div class="pk-tiles" id="pkTiles"></div>
 
     <div class="pk-strip">
@@ -88,7 +88,7 @@ header_html('Pack', 'pack', null, ['body_class' => 'pk-page']);
     </div>
 
     <?php if (!$items): ?>
-      <p class="note">Nothing to pack. Add items in Inventory.</p>
+      <p class="note"><?= te('pack.empty') ?></p>
     <?php endif; ?>
   </div>
 </div>

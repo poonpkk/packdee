@@ -8,10 +8,10 @@
 require_once __DIR__ . '/../lib/orders.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.pack.post_only')], 405);
 
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.pack.session_expired')], 403);
 
 $pdo = db();
 $packed = [];
@@ -23,7 +23,7 @@ foreach (get_session_orders() as $o) {
     $prog = order_progress($o);
     if (!$prog['done']) {
         $failed[] = ['id' => (int)$o['id'],
-                     'reason' => order_ref($o) . ' is only ' . $prog['packed'] . '/' . $prog['total'] . ' scanned'];
+                     'reason' => t('api.session.partial', ['ref' => t('ord.ref', ['id' => (int)$o['id']]), 'done' => $prog['packed'], 'total' => $prog['total']])];
         continue;
     }
 
@@ -54,7 +54,7 @@ foreach (get_session_orders() as $o) {
             $ik = $pdo->prepare('SELECT id, qty FROM items WHERE id = ? AND active = 1 FOR UPDATE');
             $ik->execute([(int)$ln['item_id']]);
             $item = $ik->fetch();
-            if (!$item) { $short = $ln['name'] . ' no longer exists'; break; }
+            if (!$item) { $short = t('api.session.gone', ['name' => $ln['name']]); break; }
 
             if ((int)$ln['location_id'] > 0) {
                 $ls = $pdo->prepare('SELECT id, label, qty FROM item_locations
@@ -67,10 +67,10 @@ foreach (get_session_orders() as $o) {
                 $ls->execute([(int)$ln['item_id']]);
             }
             $loc = $ls->fetch();
-            if (!$loc) { $short = $ln['name'] . ' has no location'; break; }
+            if (!$loc) { $short = t('api.session.no_loc', ['name' => $ln['name']]); break; }
             if ((int)$loc['qty'] < (int)$ln['qty']) {
-                $short = $ln['name'] . ': need ' . (int)$ln['qty'] . ', ' . $loc['label']
-                       . ' has ' . (int)$loc['qty'];
+                $short = t('api.session.short', ['name' => $ln['name'], 'need' => (int)$ln['qty'],
+                                                 'loc' => $loc['label'], 'have' => (int)$loc['qty']]);
                 break;
             }
             $plan[] = ['line' => $ln, 'item' => $item, 'loc' => $loc];
@@ -78,7 +78,7 @@ foreach (get_session_orders() as $o) {
 
         if ($short !== null) {
             $pdo->rollBack();
-            $failed[] = ['id' => (int)$o['id'], 'reason' => $ref . ' — ' . $short];
+            $failed[] = ['id' => (int)$o['id'], 'reason' => t('ord.ref', ['id' => (int)$o['id']]) . ' · ' . $short];
             continue;
         }
 
@@ -102,7 +102,7 @@ foreach (get_session_orders() as $o) {
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         error_log('session_confirm order ' . (int)$o['id'] . ': ' . $e->getMessage());
-        $failed[] = ['id' => (int)$o['id'], 'reason' => 'Order #' . (int)$o['id'] . ' — server error'];
+        $failed[] = ['id' => (int)$o['id'], 'reason' => t('api.session.server_error', ['id' => (int)$o['id']])];
     }
 }
 

@@ -30,7 +30,7 @@ $items = db()->query(
      FROM items i WHERE i.active = 1
      ORDER BY recent DESC, i.name')->fetchAll();
 
-header_html('Edit order', 'orders', base_url('orders.php'));
+header_html(t('multipack.title'), 'orders', base_url('orders.php'), ['i18n' => ['js.multipack.', 'js.scanner.', 'common.']]);
 ?>
 <div id="mpApp" class="mpapp" data-no-ptr
      data-csrf="<?= e(csrf_token()) ?>"
@@ -43,21 +43,21 @@ header_html('Edit order', 'orders', base_url('orders.php'));
 
   <?php /* Opens the Orders page: this screen is a scanner, not a queue manager. */ ?>
   <button type="button" class="mp-strip" id="mpStrip">
-    <span id="mpStep">Order #<?= $editId ?></span>
+    <span id="mpStep"><?= te('multipack.order_n', ['id' => $editId]) ?></span>
     <span id="mpWaiting" class="mp-waiting"></span>
   </button>
 
   <?php /* 1 ─ the label. Never shown in edit mode, but multipack.js binds to it. */ ?>
   <section id="stepScan" class="mp-step hidden">
-    <h2 class="scan-mode pick"><?= icon('scan') ?> Scan label</h2>
+    <h2 class="scan-mode pick"><?= icon('scan') ?> <?= te('multipack.scan_label') ?></h2>
     <div id="reader" class="reader"></div>
-    <p id="scanHint" class="hint">Point the camera at the label.</p>
+    <p id="scanHint" class="hint"><?= te('multipack.scan_hint') ?></p>
     <div class="mp-alt">
-      <input id="trackManual" type="text" maxlength="80" placeholder="Tracking number">
-      <button id="trackUse" class="btn ghost" type="button">Use</button>
+      <input id="trackManual" type="text" maxlength="80" placeholder="<?= te('multipack.tracking') ?>">
+      <button id="trackUse" class="btn ghost" type="button"><?= te('multipack.use') ?></button>
     </div>
     <label class="btn ghost big mp-photo">
-      Take a photo instead
+      <?= te('multipack.photo_instead') ?>
       <input id="slipFile" type="file" accept="image/*" capture="environment" hidden>
     </label>
     <p id="scanErr" class="result err hidden"></p>
@@ -67,7 +67,7 @@ header_html('Edit order', 'orders', base_url('orders.php'));
   <section id="stepItems" class="mp-step hidden">
     <div class="mp-track" id="itemsTrack"></div>
 
-    <div class="src-label">Source <span class="req">*</span></div>
+    <div class="src-label"><?= te('common.source') ?> <span class="req">*</span></div>
     <div id="sources" class="sources">
       <?php foreach ($sources as $s): ?>
         <button type="button" class="src-btn" data-label="<?= e($s['label']) ?>"
@@ -78,7 +78,7 @@ header_html('Edit order', 'orders', base_url('orders.php'));
       <?php endforeach; ?>
     </div>
 
-    <div class="src-label">Items</div>
+    <div class="src-label"><?= te('common.items') ?></div>
     <div class="itemgrid" id="itemGrid">
       <?php foreach ($items as $it): ?>
         <button type="button" class="itile" data-id="<?= (int)$it['id'] ?>"
@@ -89,20 +89,20 @@ header_html('Edit order', 'orders', base_url('orders.php'));
             <span class="ph"><?= icon('box') ?></span>
           <?php endif; ?>
           <b><?= e($it['name']) ?></b>
-          <small><?= e($it['loc'] ?: '—') ?> · <?= (int)$it['qty'] ?> in stock</small>
+          <small><?= e($it['loc'] ?: '—') ?> · <?= te('multipack.in_stock', ['n' => (int)$it['qty']]) ?></small>
           <span class="qbadge hidden">0</span>
           <span class="minus hidden">&minus;</span>
         </button>
       <?php endforeach; ?>
     </div>
 
-    <input id="noteInput" type="text" maxlength="160" placeholder="Note (optional)">
+    <input id="noteInput" type="text" maxlength="160" placeholder="<?= te('multipack.note_ph') ?>">
     <p id="itemsErr" class="result err hidden"></p>
     <div class="btnrow">
-      <button id="sameAsLast" class="btn ghost hidden" type="button">Same as last</button>
-      <button id="saveParcel" class="btn primary big">Save order</button>
+      <button id="sameAsLast" class="btn ghost hidden" type="button"><?= te('multipack.same_last') ?></button>
+      <button id="saveParcel" class="btn primary big"><?= te('multipack.save') ?></button>
     </div>
-    <button id="itemsBack" class="btn ghost" type="button">Back to label</button>
+    <button id="itemsBack" class="btn ghost" type="button"><?= te('multipack.back_label') ?></button>
   </section>
 
   <?php /* 3 ─ saved, not yet committed. Confirm / Edit / Cancel and nothing else:
@@ -110,15 +110,15 @@ header_html('Edit order', 'orders', base_url('orders.php'));
   <section id="stepDone" class="mp-step hidden">
     <div class="pc-done">
       <div class="done-check"><?= icon('tick') ?></div>
-      <div class="done-msg" id="doneMsg">Order ready</div>
+      <div class="done-msg" id="doneMsg"><?= te('multipack.ready') ?></div>
     </div>
     <div class="mp-lines" id="doneLines"></div>
-    <p class="note">Confirming takes this stock off the shelves.</p>
+    <p class="note"><?= te('multipack.confirm_note') ?></p>
     <p id="doneErr" class="result err hidden"></p>
-    <button id="confirmParcel" class="btn primary big">Confirm</button>
+    <button id="confirmParcel" class="btn primary big"><?= te('multipack.confirm') ?></button>
     <div class="btnrow">
-      <button id="editParcel" class="btn ghost">Edit</button>
-      <button id="cancelParcel" class="btn ghost">Cancel order</button>
+      <button id="editParcel" class="btn ghost"><?= te('common.edit') ?></button>
+      <button id="cancelParcel" class="btn ghost"><?= te('multipack.cancel_order') ?></button>
     </div>
   </section>
 

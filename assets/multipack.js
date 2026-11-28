@@ -2,7 +2,7 @@
   var app = document.getElementById('mpApp');
   if (!app) return;
 
-  var esc = QP.esc, beep = QP.beep, errorSound = QP.error,
+  var T = QP.t, esc = QP.esc, beep = QP.beep, errorSound = QP.error,
       lockSound = QP.lock, successSound = QP.success;
 
   var API = {
@@ -48,11 +48,11 @@
 
   function startCam(onText, hintEl) {
     stopCam().then(function () {
-      if (!window.QP || !QP.scanner) { $(hintEl).textContent = 'Scanner didn’t load. Reload.'; return; }
+      if (!window.QP || !QP.scanner) { $(hintEl).textContent = T('js.multipack.err_scanner'); return; }
       if (!qrLabel) qrLabel = QP.scanner({ host: $('reader'), onCode: function (t) { onText(t); } });
       qrLabel.start().then(function () { running = true; })
        .catch(function () {
-         $(hintEl).textContent = 'Camera unavailable. Allow camera access.';
+         $(hintEl).textContent = T('js.multipack.err_camera');
        });
     });
   }
@@ -81,7 +81,7 @@
     tracking = null; slip = null; lines = {}; order = null; target = null; editingId = 0;
     $('trackManual').value = '';
     err('scanErr', '');
-    $('mpStep').textContent = 'Parcel ' + parcelNo;
+    $('mpStep').textContent = T('js.multipack.parcel_n', { n: parcelNo });
     refreshWaiting();
     show('stepScan');
     startCam(onLabel, 'scanHint');
@@ -94,14 +94,14 @@
   }
 
   function useTracking(t) {
-    if (!t) { err('scanErr', 'Empty scan. Try again.'); return; }
+    if (!t) { err('scanErr', T('js.multipack.err_empty')); return; }
     tracking = t;
     toItems();
   }
 
   $('trackUse').onclick = function () {
     var v = $('trackManual').value.trim();
-    if (!v) { err('scanErr', 'Enter the tracking number.'); return; }
+    if (!v) { err('scanErr', T('js.multipack.err_tracking')); return; }
     stopCam().then(function () { useTracking(v); });
   };
   $('trackManual').addEventListener('keydown', function (e) {
@@ -112,17 +112,17 @@
   $('slipFile').onchange = function () {
     var f = this.files && this.files[0];
     if (!f) return;
-    err('scanErr', 'Uploading…');
+    err('scanErr', T('js.multipack.uploading'));
     var fd = new FormData();
     fd.append('slip', f); fd.append('csrf', CSRF);
     fetch(API.slip, { method: 'POST', credentials: 'same-origin', body: fd })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (!d.ok) { err('scanErr', d.error || 'Couldn’t upload.'); return; }
+        if (!d.ok) { err('scanErr', d.error || T('js.multipack.err_upload')); return; }
         slip = d.path; err('scanErr', '');
         stopCam().then(function () { tracking = null; toItems(); });
       })
-      .catch(function () { err('scanErr', 'Offline. Nothing uploaded.'); });
+      .catch(function () { err('scanErr', T('js.multipack.offline_upload')); });
   };
 
   // --- Step 2: what's in the box ------------------------------------------
@@ -130,7 +130,7 @@
     err('itemsErr', '');
     $('itemsTrack').innerHTML = tracking
       ? '<span class="mp-chip">' + QP.icon('scan') + ' ' + esc(tracking) + '</span>'
-      : '<span class="mp-chip">' + QP.icon('image') + ' Label photo</span>';
+      : '<span class="mp-chip">' + QP.icon('image') + ' ' + esc(T('js.multipack.label_photo')) + '</span>';
     $('sameAsLast').classList.toggle('hidden', !lastLines);
     renderTiles();
     show('stepItems');
@@ -155,7 +155,7 @@
       if (!lines[id]) delete lines[id];
     } else {
       var n = (lines[id] || 0) + 1;
-      if (n > stock) { errorSound(); err('itemsErr', 'Only ' + stock + ' of ' + tile.dataset.name + ' in stock.'); return; }
+      if (n > stock) { errorSound(); err('itemsErr', T('js.multipack.only_stock', { n: stock, name: tile.dataset.name })); return; }
       lines[id] = n;
     }
     err('itemsErr', '');
@@ -183,11 +183,11 @@
   $('saveParcel').onclick = function () { saveParcel(false); };
 
   function saveParcel(allowDuplicate) {
-    if (!source) { errorSound(); err('itemsErr', 'Choose a source.'); return; }
+    if (!source) { errorSound(); err('itemsErr', T('js.multipack.err_source')); return; }
     var payload = Object.keys(lines).map(function (id) {
       return { item_id: +id, qty: lines[id] };
     });
-    if (!payload.length) { errorSound(); err('itemsErr', 'Add an item.'); return; }
+    if (!payload.length) { errorSound(); err('itemsErr', T('js.multipack.err_item')); return; }
 
     $('saveParcel').disabled = true;
     post(API.save, {
@@ -203,7 +203,7 @@
           QP.dupAlert(d.dup, { onDifferent: function () { saveParcel(true); } });
           return;
         }
-        errorSound(); err('itemsErr', d.error || 'Couldn’t save.');
+        errorSound(); err('itemsErr', d.error || T('js.multipack.err_save'));
         return;
       }
       lastLines = Object.assign({}, lines);
@@ -213,7 +213,7 @@
       toDone();                        // no unit scan — the box is already filled
     }).catch(function () {
       $('saveParcel').disabled = false;
-      err('itemsErr', 'Offline. Nothing saved.');
+      err('itemsErr', T('js.multipack.offline_save'));
     });
   }
 
@@ -222,7 +222,7 @@
     successSound();
     stopCam();
     err('doneErr', '');
-    $('doneMsg').textContent = 'Order ready'
+    $('doneMsg').textContent = T('js.multipack.ready')
       + (order.tracking ? ' \u00b7 ' + order.tracking : '');
     $('doneLines').innerHTML = (order.lines || []).map(function (l) {
       return '<div class="mp-line done"><span>' + QP.icon('tick') + ' ' + esc(l.name) + '</span><b>' + l.qty + '</b></div>';
@@ -236,17 +236,17 @@
       how a stack of unconfirmed orders builds up. */
   $('confirmParcel').onclick = function () {
     var b = $('confirmParcel');
-    b.disabled = true; b.textContent = 'Confirming\u2026';
+    b.disabled = true; b.textContent = T('js.multipack.confirming');
     err('doneErr', '');
     post(API.pack, { order_id: order.id }).then(function (d) {
-      b.disabled = false; b.textContent = 'Confirm';
-      if (!d.ok) { errorSound(); err('doneErr', d.error || 'Couldn’t confirm.'); return; }
+      b.disabled = false; b.textContent = T('js.multipack.confirm');
+      if (!d.ok) { errorSound(); err('doneErr', d.error || T('js.multipack.err_confirm')); return; }
       successSound();
       parcelNo++;
       toScan();
     }).catch(function () {
-      b.disabled = false; b.textContent = 'Confirm';
-      err('doneErr', 'Offline. Nothing confirmed.');
+      b.disabled = false; b.textContent = T('js.multipack.confirm');
+      err('doneErr', T('js.multipack.offline_confirm'));
     });
   };
 
@@ -270,16 +270,16 @@
   $('cancelParcel').onclick = function () {
     var b = $('cancelParcel');
     if (b.dataset.armed !== '1') {          // same tap-again pattern as the rest of the app
-      b.dataset.armed = '1'; b.textContent = 'Tap again';
-      setTimeout(function () { b.dataset.armed = ''; b.textContent = 'Cancel order'; }, 4000);
+      b.dataset.armed = '1'; b.textContent = T('js.multipack.tap_cancel');
+      setTimeout(function () { b.dataset.armed = ''; b.textContent = T('js.multipack.cancel_order'); }, 4000);
       return;
     }
-    b.dataset.armed = ''; b.textContent = 'Cancel order'; b.disabled = true;
+    b.dataset.armed = ''; b.textContent = T('js.multipack.cancel_order'); b.disabled = true;
     post(API.cancel, { order_id: order.id }).then(function (d) {
       b.disabled = false;
-      if (!d.ok) { err('doneErr', d.error || 'Couldn’t cancel.'); return; }
+      if (!d.ok) { err('doneErr', d.error || T('js.multipack.err_cancel')); return; }
       toScan();
-    }).catch(function () { b.disabled = false; err('doneErr', 'Offline.'); });
+    }).catch(function () { b.disabled = false; err('doneErr', T('js.multipack.offline')); });
   };
 
   // Managing the queue (edit / cancel / re-scan / browse) lives on the Orders
@@ -295,7 +295,7 @@
           return o.status !== 'packed' && o.status !== 'cancelled';
         }).length;
         $('mpStrip').classList.toggle('has-pending', n > 0);
-        $('mpWaiting').innerHTML = (n ? n + ' waiting' : 'Orders') + ' ' + QP.icon('chevron');
+        $('mpWaiting').innerHTML = esc(n ? T('js.multipack.waiting', { n: n }) : T('js.multipack.orders')) + ' ' + QP.icon('chevron');
       }).catch(function () {});
   }
 

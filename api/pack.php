@@ -15,9 +15,9 @@
 require_once __DIR__ . '/../lib/orders.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.pack.post_only')], 405);
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.pack.session_expired')], 403);
 
 try {
     // {check: tracking} — has this label been packed before? Pack asks the moment a
@@ -38,5 +38,5 @@ try {
     json_out($payload, $code);
 } catch (Throwable $e) {
     error_log('pack: ' . $e->getMessage());
-    json_out(['ok' => false, 'error' => 'Server error — nothing was packed.'], 500);
+    json_out(['ok' => false, 'error' => t('api.pack.server_error')], 500);
 }

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../lib/orders.php';
 require_login();
 
 $code = trim($_GET['code'] ?? '');
-if ($code === '') json_out(['ok' => false, 'error' => 'No code.'], 400);
+if ($code === '') json_out(['ok' => false, 'error' => t('api.item.no_code')], 400);
 
 $p = parse_qr_payload($code);
 
@@ -13,7 +13,7 @@ $p = parse_qr_payload($code);
 // be picked from (there's no single SKU), so the pick screen says so plainly.
 if ($p['group'] !== null) {
     $g = get_group_stock($p['group']);
-    if (!$g) json_out(['ok' => false, 'error' => 'Unknown shelf.'], 404);
+    if (!$g) json_out(['ok' => false, 'error' => t('api.item.unknown_shelf')], 404);
     json_out(['ok' => true, 'group' => $g]);
 }
 
@@ -42,7 +42,7 @@ if (!$item) {
             'status_label' => order_status_labels()[order_display_status($ord)] ?? $ord['status'],
         ]]);
     }
-    json_out(['ok' => false, 'error' => 'Unknown code.'], 404);
+    json_out(['ok' => false, 'error' => t('api.item.unknown_code')], 404);
 }
 
 $locs = get_item_locations((int)$item['id']);
@@ -51,7 +51,7 @@ if ($p['location_id'] !== null) {
     foreach ($locs as $l) {
         if ((int)$l['id'] === $p['location_id']) { $loc = $l; break; }
     }
-    if (!$loc) json_out(['ok' => false, 'error' => 'Unknown location.'], 404);
+    if (!$loc) json_out(['ok' => false, 'error' => t('api.item.unknown_location')], 404);
 } else {
     $loc = $locs[0] ?? null;   // primary first (bare-SKU labels land here)
 }

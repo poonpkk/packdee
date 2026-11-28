@@ -24,13 +24,13 @@ require_once __DIR__ . '/../lib/orders.php';
 require_login();
 
 $code = trim((string)($_GET['code'] ?? ''));
-if ($code === '') json_out(['ok' => false, 'error' => 'No code.'], 400);
+if ($code === '') json_out(['ok' => false, 'error' => t('api.count.no_code')], 400);
 
 // A rack QR is not a parcel; say so plainly rather than reporting it as missing,
 // which would send someone hunting for an order that was never meant to exist.
 if (is_rack_code($code)) {
     json_out(['ok' => true, 'state' => 'rack',
-              'message' => 'Rack label. Scan a shipping label.']);
+              'message' => t('api.count.rack')]);
 }
 
 // Every record that claims this label, not just the newest one. `LIMIT 1` is what
@@ -75,7 +75,7 @@ function loose_parcel(string $code, array $loose, int $units): array {
         'total'     => $units,
         'packed'    => $units,
         'done'      => true,
-        'status_label' => 'Picked',
+        'status_label' => t('api.count.picked'),
         'lines'     => array_map(fn($r) => [
             'item_id' => null, 'sku' => $r['sku'], 'name' => $r['name'],
             'qty' => (int)$r['qty'], 'packed_qty' => (int)$r['qty'],
@@ -87,8 +87,8 @@ function loose_parcel(string $code, array $loose, int $units): array {
 // A "packing" is one event that took this parcel's stock off the shelf. Two or
 // more of them means the stock came off twice for one box.
 $events = [];
-foreach ($packed as $o) $events[] = 'Order #' . (int)$o['id'];
-if ($looseUnits > 0)    $events[] = 'a pack without an order';
+foreach ($packed as $o) $events[] = t('api.count.event_order', ['id' => (int)$o['id']]);
+if ($looseUnits > 0)    $events[] = t('api.count.event_loose');
 
 if (count($events) > 1) {
     // The whole reason this screen exists is to catch a box whose paperwork is
@@ -100,13 +100,13 @@ if (count($events) > 1) {
         : loose_parcel($code, $loose, $looseUnits);
     json_out(['ok' => true, 'state' => 'duplicate', 'tracking' => $code,
               'events' => $events,
-              'message' => 'Packed ' . count($events) . ' times',
-              'order' => $json + ['status_label' => 'Packed twice']]);
+              'message' => t('api.count.packed_times', ['n' => count($events)]),
+              'order' => $json + ['status_label' => t('api.count.packed_twice')]]);
 }
 
 if (!$orders && !$loose) {
     json_out(['ok' => true, 'state' => 'missing', 'tracking' => $code,
-              'message' => 'No order for this parcel.']);
+              'message' => t('api.count.missing')]);
 }
 
 // No order at all, but the stock did leave: a direct-pick parcel.
@@ -126,10 +126,10 @@ $state = 'packed';
 $message = null;
 if ($order['status'] === 'cancelled') {
     $state = 'cancelled';
-    $message = 'Cancelled. Don’t ship.';
+    $message = t('api.count.cancelled');
 } elseif ($order['status'] !== 'packed') {
     $state = 'unpacked';
-    $message = 'Not confirmed. Stock not deducted.';
+    $message = t('api.count.unpacked');
 }
 
 json_out(['ok' => true, 'state' => $state, 'message' => $message,

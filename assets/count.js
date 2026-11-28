@@ -3,7 +3,7 @@
   if (!app) return;
 
   var API = app.dataset.apiLookup, ORDERS = app.dataset.orders;
-  var esc = QP.esc, beep = QP.beep, errorSound = QP.error,
+  var T = QP.t, esc = QP.esc, beep = QP.beep, errorSound = QP.error,
       lockSound = QP.lock, successSound = QP.success;
 
   var icon = QP.icon;
@@ -70,12 +70,12 @@
 
   function startScan() {
     if (scanning) return;
-    if (!window.QP || !QP.scanner) { cam.classList.add('off'); hint.textContent = 'Scanner didn’t load. Reload.'; return; }
+    if (!window.QP || !QP.scanner) { cam.classList.add('off'); hint.textContent = T('js.count.no_scanner'); return; }
     if (!qr) qr = QP.scanner({ host: document.getElementById('cnReader'), frame: cam.querySelector('.pk-frame'),
                                onCode: function (text) { onScan(text); } });
     qr.start()
       .then(function () { scanning = true; cam.classList.remove('off', 'paused'); })
-      .catch(function (e) { cam.classList.add('off'); hint.textContent = 'Camera unavailable. Allow camera access.'; });
+      .catch(function (e) { cam.classList.add('off'); hint.textContent = T('js.count.no_camera'); });
   }
 
   function stopScan() {
@@ -98,27 +98,27 @@
     if (counted[code]) {                           // a box counted twice would inflate the tally
       busy = true;
       errorSound();
-      say('Already counted', 'err');
+      say(T('js.count.already'), 'err');
       setTimeout(function () { busy = false; }, 1200);
       return;
     }
 
     busy = true;
     beep();
-    hint.textContent = 'Checking…';
+    hint.textContent = T('js.count.checking');
 
     fetch(API + '?code=' + encodeURIComponent(code), { credentials: 'same-origin' })
       .then(function (r) {
         return r.text().then(function (raw) {
           try { return JSON.parse(raw); }
           catch (e) {
-            throw new Error('Couldn’t check. Try again.');
+            throw new Error(T('js.count.cant_check_retry'));
           }
         });
       })
       .then(function (d) {
-        hint.textContent = 'Scan a shipping label';
-        if (!d.ok) { busy = false; errorSound(); say(d.error || 'Couldn’t check.', 'err'); return; }
+        hint.textContent = T('js.count.idle');
+        if (!d.ok) { busy = false; errorSound(); say(d.error || T('js.count.cant_check'), 'err'); return; }
 
         if (d.state === 'rack') {                  // wrong kind of QR, not a missing parcel
           busy = false; errorSound(); say(d.message, 'err'); return;
@@ -126,12 +126,12 @@
 
         if (d.state === 'missing') {
           record(code, 'missing', null);
-          stopSign('Not recorded\n' + code);
+          stopSign(T('js.count.st_missing') + '\n' + code);
           return;
         }
         if (d.state === 'cancelled') {
           record(code, 'cancelled', d.order);
-          stopSign('Cancelled\n' + code);
+          stopSign(T('js.count.st_cancelled') + '\n' + code);
           return;
         }
 
@@ -140,7 +140,7 @@
         // courier takes it.
         if (d.state === 'duplicate') {
           record(code, 'duplicate', d.order);
-          stopSign('Packed twice\n' + (d.events || []).join(' + '));
+          stopSign(T('js.count.st_duplicate') + '\n' + (d.events || []).join(' + '));
           say(d.message, 'err');
           return;
         }
@@ -152,14 +152,14 @@
         } else {
           lockSound(); successSound();
           // A direct-pick parcel has no order number to show, so name the route.
-          var ref = d.order.id ? '#' + d.order.id : 'Picked';
-          say(ref + ' · ' + d.order.total + ' unit' + (d.order.total === 1 ? '' : 's'), 'ok');
+          var ref = d.order.id ? '#' + d.order.id : T('js.count.picked');
+          say(ref + ' · ' + T('js.count.units', { n: d.order.total }), 'ok');
         }
         busy = false;
       })
       .catch(function (err) {
         busy = false; errorSound();
-        say(err && err.message ? err.message : 'Offline. Not counted.', 'err');
+        say(err && err.message ? err.message : T('js.count.offline'), 'err');
       });
   }
 
@@ -193,12 +193,12 @@
   }
 
   var STATUS = {
-    packed:    ['OK', 'ok', 'tick'],
-    picked:    ['Packed', 'ok', 'tick'],
-    duplicate: ['Packed twice', 'bad', 'alert'],
-    unpacked:  ['Not confirmed', 'warn', 'alert'],
-    cancelled: ['Cancelled', 'bad', 'x'],
-    missing:   ['Not recorded', 'bad', 'x']
+    packed:    [T('js.count.st_ok'), 'ok', 'tick'],
+    picked:    [T('js.count.st_packed'), 'ok', 'tick'],
+    duplicate: [T('js.count.st_duplicate'), 'bad', 'alert'],
+    unpacked:  [T('js.count.st_unpacked'), 'warn', 'alert'],
+    cancelled: [T('js.count.st_cancelled'), 'bad', 'x'],
+    missing:   [T('js.count.st_missing'), 'bad', 'x']
   };
 
   function render() {
@@ -214,19 +214,19 @@
           return '<div class="ck-row cn-tot"' + (c ? ' style="--sc:' + c + '"' : '') + '><i class="sc-dot"></i>' +
                  '<span class="ck-main"><b>' + esc(n) + '</b></span><b class="ck-num">' + totals[n] + '</b></div>';
         }).join('')
-      : '<p class="ck-empty">Nothing yet.</p>';
+      : '<p class="ck-empty">' + esc(T('js.count.empty')) + '</p>';
 
     document.getElementById('cnList').innerHTML = order.length
       ? order.slice(0, 20).map(function (p) {
           var st = STATUS[p.state] || STATUS.missing;
-          var ref = p.id ? '<a href="' + ORDERS + '?focus=' + p.id + '">#' + p.id + '</a>' : 'No order';
+          var ref = p.id ? '<a href="' + ORDERS + '?focus=' + p.id + '">#' + p.id + '</a>' : esc(T('js.count.no_order'));
           var n = (p.state === 'missing' || p.state === 'cancelled' || p.state === 'unpacked') ? '' :
                   '<b class="ck-num">' + p.total + '</b>';
           return '<div class="ck-row cn-row cn-' + p.state + '"><span class="ck-ic ' + st[1] + '">' + icon(st[2]) + '</span>' +
                  '<span class="ck-main"><b>' + ref + '</b><small>' + esc(p.code) + '</small></span>' + n +
-                 '<span class="cn-pill ' + st[1] + '">' + st[0] + '</span></div>';
+                 '<span class="cn-pill ' + st[1] + '">' + esc(st[0]) + '</span></div>';
         }).join('')
-      : '<p class="ck-empty">Nothing yet.</p>';
+      : '<p class="ck-empty">' + esc(T('js.count.empty')) + '</p>';
   }
 
   document.getElementById('cnReset').onclick = function () {
@@ -238,8 +238,8 @@
 
   document.getElementById('cnStop').onclick = function () {
     var b = document.getElementById('cnStop');
-    if (scanning) { stopScan().then(function () { b.textContent = 'Scan more'; cam.classList.add('off'); hint.textContent = 'Stopped.'; }); }
-    else { startScan(); b.textContent = 'Done'; hint.textContent = 'Scan a shipping label'; }
+    if (scanning) { stopScan().then(function () { b.textContent = T('js.count.scan_more'); cam.classList.add('off'); hint.textContent = T('js.count.stopped'); }); }
+    else { startScan(); b.textContent = T('js.count.done'); hint.textContent = T('js.count.idle'); }
   };
 
   // ---------- Type a code ----------
@@ -255,11 +255,11 @@
     var scrim = document.createElement('div');
     scrim.className = 'qp-scrim ck-scrim';
     scrim.innerHTML = '<div class="qp-sheet ck-sheet ck-typesheet" role="dialog" aria-modal="true">' +
-      '<h2>Type a code</h2>' +
+      '<h2>' + esc(T('js.count.type_title')) + '</h2>' +
       '<form class="ck-form" autocomplete="off">' +
-        '<input type="text" id="cnCode" placeholder="Tracking number" ' +
+        '<input type="text" id="cnCode" placeholder="' + esc(T('js.count.type_ph')) + '" ' +
           'autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">' +
-        '<button type="submit" class="btn primary big">Count</button>' +
+        '<button type="submit" class="btn primary big">' + esc(T('js.count.type_go')) + '</button>' +
       '</form></div>';
     scrim.addEventListener('click', function (e) { if (e.target === scrim) closeSheet(); });
     document.body.appendChild(scrim);
@@ -276,7 +276,7 @@
     setTimeout(function () { input.focus(); }, 120);
   });
 
-  hint.textContent = 'Scan a shipping label';
+  hint.textContent = T('js.count.idle');
   render();
   startScan();
 })();

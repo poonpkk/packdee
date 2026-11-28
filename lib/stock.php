@@ -22,9 +22,9 @@ require_once __DIR__ . '/auth.php';
  * Throws RuntimeException with a message that can be shown as-is.
  */
 function move_stock(PDO $pdo, int $itemId, int $fromId, int $toId, int $qty, array $user, ?string $note = null): array {
-    if ($qty <= 0)        throw new RuntimeException('Enter a quantity.');
-    if ($fromId <= 0 || $toId <= 0) throw new RuntimeException('Choose both locations.');
-    if ($fromId === $toId) throw new RuntimeException('Choose two different locations.');
+    if ($qty <= 0)        throw new RuntimeException(t('stock.err.qty'));
+    if ($fromId <= 0 || $toId <= 0) throw new RuntimeException(t('stock.err.both'));
+    if ($fromId === $toId) throw new RuntimeException(t('stock.err.same'));
 
     $own = !$pdo->inTransaction();
     if ($own) $pdo->beginTransaction();
@@ -32,7 +32,7 @@ function move_stock(PDO $pdo, int $itemId, int $fromId, int $toId, int $qty, arr
         $st = $pdo->prepare('SELECT id, name, qty FROM items WHERE id = ? AND active = 1 FOR UPDATE');
         $st->execute([$itemId]);
         $it = $st->fetch();
-        if (!$it) throw new RuntimeException('Item not found. Reload.');
+        if (!$it) throw new RuntimeException(t('stock.err.item'));
 
         $lk = $pdo->prepare('SELECT id, label, qty FROM item_locations
                              WHERE id = ? AND item_id = ? AND active = 1 FOR UPDATE');
@@ -43,9 +43,9 @@ function move_stock(PDO $pdo, int $itemId, int $fromId, int $toId, int $qty, arr
         }
         $from = $rows[$fromId];
         $to   = $rows[$toId];
-        if (!$from || !$to) throw new RuntimeException('Location unavailable. Reload.');
+        if (!$from || !$to) throw new RuntimeException(t('stock.err.loc_reload'));
         if ((int)$from['qty'] < $qty) {
-            throw new RuntimeException("Only {$from['qty']} at {$from['label']}.");
+            throw new RuntimeException(t('stock.err.only', ['n' => (int)$from['qty'], 'loc' => $from['label']]));
         }
 
         $pdo->prepare('UPDATE item_locations SET qty = qty - ? WHERE id = ?')->execute([$qty, $fromId]);
@@ -98,12 +98,12 @@ function get_move_pair(PDO $pdo, int $transferId): ?array {
  */
 function reverse_move(PDO $pdo, int $transferId, array $user): array {
     $pair = get_move_pair($pdo, $transferId);
-    if (!$pair) throw new RuntimeException('Move not found.');
+    if (!$pair) throw new RuntimeException(t('stock.err.no_move'));
     // Reversing twice would move the stock back twice — a double tap or a second
     // look at the same History row must not do that.
-    if (move_reversed_by($pdo, $transferId)) throw new RuntimeException('Already undone.');
+    if (move_reversed_by($pdo, $transferId)) throw new RuntimeException(t('stock.err.undone'));
     if (!$pair['in']['location_id'] || !$pair['out']['location_id']) {
-        throw new RuntimeException('Location unavailable.');
+        throw new RuntimeException(t('stock.err.loc'));
     }
     return move_stock($pdo, (int)$pair['in']['item_id'], (int)$pair['in']['location_id'],
                       (int)$pair['out']['location_id'], (int)$pair['in']['delta'], $user, 'Undo of move #' . $transferId);
