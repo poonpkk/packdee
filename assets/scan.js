@@ -48,21 +48,19 @@
   }
 
   function startCam() {
-    if (!window.Html5Qrcode) { cam.classList.add('off'); say('Scanner didn’t load. Reload.'); return; }
-    try {
-      qr = new Html5Qrcode('ckReader', { verbose: false });
-      qr.start({ facingMode: 'environment' }, { fps: 10 }, onScan, function () {})
-        .then(function () { camOn = true; cam.classList.remove('off'); say(IDLE); })
-        .catch(function () { cam.classList.add('off'); say('Camera unavailable. Allow camera access.'); });
-    } catch (e) { cam.classList.add('off'); say('Camera unavailable. Allow camera access.'); }
+    if (!window.QP || !QP.scanner) { cam.classList.add('off'); say('Scanner didn’t load. Reload.'); return; }
+    qr = QP.scanner({ host: document.getElementById('ckReader'), frame: cam.querySelector('.pk-frame'),
+                      onCode: function (text) { onScan(text); } });
+    qr.start().then(function () { camOn = true; cam.classList.remove('off'); say(IDLE); })
+      .catch(function () { cam.classList.add('off'); say('Camera unavailable. Allow camera access.'); });
   }
   function pauseCam() {
     if (!camOn || paused) return;
-    try { qr.pause(true); paused = true; cam.classList.add('paused'); } catch (e) {}
+    qr.pause(); paused = true; cam.classList.add('paused');
   }
   function resumeCam() {
     if (!camOn || !paused) return;
-    try { qr.resume(); } catch (e) {}
+    qr.resume();
     paused = false; cam.classList.remove('paused');
   }
 

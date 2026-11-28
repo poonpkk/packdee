@@ -53,6 +53,6 @@ header_html('Count', 'count', base_url('index.php'), ['body_class' => 'cn-page']
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= e(asset_url('assets/scanner.js')) ?>"></script>
 <script src="<?= e(asset_url('assets/count.js')) ?>"></script>
 <?php footer_html('count'); ?>

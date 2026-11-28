@@ -1,0 +1,8 @@
+Barcode decoder used by assets/scanner.js (via assets/scan-worker.js), self-hosted.
+
+zxing-reader.min.js, zxing_reader.wasm
+  zxing-wasm 3.1.6 (reader build) by Ze-Zheng Wu — MIT License, see LICENSE-zxing-wasm.
+  https://github.com/Sec-ant/zxing-wasm
+
+  It is ZXing-C++ compiled to WebAssembly. ZXing-C++ is licensed under the
+  Apache License 2.0: https://github.com/zxing-cpp/zxing-cpp/blob/master/LICENSE

@@ -9,3 +9,8 @@ RedirectMatch 403 ^/(.*/)?lib/.*\.php$
 
 # A git clone keeps its history in .git/, which is not for the web.
 RedirectMatch 404 /\.git(/|$)
+# The barcode decoder (assets/vendor/zxing/*.wasm) must be served as WebAssembly.
+AddType application/wasm .wasm
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/wasm
+</IfModule>

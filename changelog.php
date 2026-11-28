@@ -4,6 +4,19 @@ require_login();
 
 // Newest first. Bump APP_VERSION in lib/db.php when you add an entry here.
 $log = [
+    ['1.1.0', '2026-11-28', [
+        'New camera scanner on Pack, Check, Count and the Orders and History scan button: faster, and reads labels that are slightly blurry or further away',
+        'Only the code inside the viewfinder is read, so a code next to it is never picked up by mistake',
+        'Camera: 1× / 2× zoom and a light button, on phones that support them',
+        'Pack: no Single / Group switch. Tap any mix of items, + for two of the same, then scan the label',
+        'Pack: what you tapped stays for every label after it until Clear',
+        'Pack: Last scanned shows your latest parcel, even after a reload, and glows green when a scan goes through. Undo is right on it',
+        'Pack: Scan history splits today’s parcels into sessions, each with its time and count',
+        'Pack: the ? sheet has a Scan button that reads the label again',
+        'Pack: the viewfinder is taller',
+        'The scan beep plays on iPhones set to silent',
+        'Orders and History still show Single or Group for each parcel',
+    ]],
     ['1.0.0', '2026-11-14', [
         'First public release of PackDee, a free app by AI ดิวะ',
         'Pack: tap the items going in the box, then scan the shipping label with the phone camera; stock comes off the packing rack and every parcel is logged',

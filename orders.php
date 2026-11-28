@@ -269,7 +269,7 @@ header_html('Orders', 'orders', base_url('index.php'));
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= e(asset_url('assets/scanner.js')) ?>"></script>
 <script src="<?= e(asset_url('assets/orders.js')) ?>"></script>
 <script src="<?= e(asset_url('assets/histscan.js')) ?>"></script>
 <?php footer_html('orders');

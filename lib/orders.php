@@ -298,7 +298,6 @@ function pack_parcel(PDO $pdo, array $u, ?string $tracking, array $rawLines, str
     $note = trim((string)($opts['note'] ?? ''));
     $slip = trim((string)($opts['slip_image'] ?? ''));
     $slip = ($slip !== '' && strpos($slip, 'uploads/') === 0) ? $slip : null;
-    $mode = ($opts['mode'] ?? '') === 'group' ? 'Group' : 'Single';
 
     // Merge repeated items into one line each; one item comes off one shelf.
     $lines = [];
@@ -313,6 +312,9 @@ function pack_parcel(PDO $pdo, array $u, ?string $tracking, array $rawLines, str
     }
     if (!$lines) return $fail(400, 'empty', 'Add an item first.');
     ksort($lines);
+    // Orders and History call a one-item parcel Single and a mixed one Group. Before 1.1
+    // the screen's Single/Group switch said which; now there is one box, so the parcel does.
+    $mode = count($lines) > 1 ? 'Group' : 'Single';
 
     $ss = $pdo->prepare('SELECT label, require_tracking FROM pick_sources WHERE label = ? AND active = 1');
     $ss->execute([$source]);

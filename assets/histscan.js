@@ -36,6 +36,20 @@
     });
   }
 
+  function onRead(text) {
+    if (busy) return;
+    busy = true;
+    if (window.QP && QP.beep) QP.beep();
+    var code = String(text).trim();
+    // Searching is read-only, so the scan can go straight through: drop the code
+    // into the same box you would have typed it into and submit.
+    stop().then(function () {
+      input.value = code;
+      say('Searching…');
+      form.submit();
+    });
+  }
+
   btn.onclick = function () {
     if (scanning) { close(); return; }
 
@@ -44,25 +58,12 @@
     btn.setAttribute('aria-label', 'Close scanner');
     say('Point the camera at the label.');
 
-    if (!qr) qr = new Html5Qrcode('histReader');
-    qr.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 160 } },
-      function (text) {
-        if (busy) return;
-        busy = true;
-        if (window.QP && QP.beep) QP.beep();
-        var code = String(text).trim();
-        // Searching is read-only, so the scan can go straight through: drop the code
-        // into the same box you would have typed it into and submit.
-        stop().then(function () {
-          input.value = code;
-          say('Searching…');
-          form.submit();
-        });
-      },
-      function () {})
+    if (!qr) {
+      if (!window.QP || !QP.scanner) { say('Scanner didn’t load. Reload.'); return; }
+      qr = QP.scanner({ host: box, onCode: onRead });
+    }
+    qr.start()
       .then(function () { scanning = true; })
-      .catch(function (e) {
-        say('Camera unavailable. Allow camera access.');
-      });
+      .catch(function () { say('Camera unavailable. Allow camera access.'); });
   };
 })();

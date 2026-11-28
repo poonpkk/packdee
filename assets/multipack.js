@@ -42,25 +42,26 @@
   // --- Camera --------------------------------------------------------------
   // One reader, one step: the shipping label. The units are not scanned — they
   // were picked off the shelf before this screen was opened.
-  var qrLabel = new Html5Qrcode('reader');
+  // Same camera reader as Pack (assets/scanner.js).
+  var qrLabel = null;
   var running = false;
 
   function startCam(onText, hintEl) {
     stopCam().then(function () {
-      qrLabel.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 230, height: 160 } },
-        onText, function () {}
-      ).then(function () { running = true; })
-       .catch(function (e) {
+      if (!window.QP || !QP.scanner) { $(hintEl).textContent = 'Scanner didn’t load. Reload.'; return; }
+      if (!qrLabel) qrLabel = QP.scanner({ host: $('reader'), onCode: function (t) { onText(t); } });
+      qrLabel.start().then(function () { running = true; })
+       .catch(function () {
          $(hintEl).textContent = 'Camera unavailable. Allow camera access.';
        });
     });
   }
   function stopCam() {
-    if (!running) return Promise.resolve();
+    if (!running || !qrLabel) return Promise.resolve();
     running = false;
     return qrLabel.stop().catch(function () {});
   }
-  /** html5-qrcode fires the same frame repeatedly; ignore a repeat within 1.2s. */
+  /** The reader sees the same label many times a second; ignore a repeat within 1.2s. */
   function fresh(text) {
     var now = Date.now();
     if (text === lastScan && now - lastScanAt < 1200) return false;

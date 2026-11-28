@@ -2,8 +2,11 @@
 /**
  * Pack one parcel from the Pack screen. JSON in, JSON out.
  *
- *   {csrf, tracking|null, source, mode: "single"|"group",
+ *   {csrf, tracking|null, source,
  *    lines: [{item_id, qty, location_id}], note?, slip_image?, allow_duplicate?}
+ *
+ * A `mode` sent by a page cached from before 1.1 is ignored: pack_parcel() calls the
+ * parcel Single or Group from its lines.
  *
  * All the rules live in pack_parcel() (lib/orders.php). Undo is
  * api/order_cancel.php with undo=1, which puts the units back on the shelf
@@ -31,8 +34,7 @@ try {
         trim((string)($body['source'] ?? '')),
         ['note'            => (string)($body['note'] ?? ''),
          'slip_image'      => (string)($body['slip_image'] ?? ''),
-         'allow_duplicate' => !empty($body['allow_duplicate']),
-         'mode'            => (string)($body['mode'] ?? 'single')]);
+         'allow_duplicate' => !empty($body['allow_duplicate'])]);
     json_out($payload, $code);
 } catch (Throwable $e) {
     error_log('pack: ' . $e->getMessage());

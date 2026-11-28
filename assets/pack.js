@@ -1,22 +1,29 @@
-/* Pack — Single orders and Group orders on one screen.
+/* Pack — one box for every parcel.
+ *
+ * Tap what is in the box — any mix of items, + / − for more than one of an item — then
+ * scan its label. A tap always adds one.
  *
  * Every code the camera reads, every typed tracking number and every test goes
  * through handleCode(). The rules, in the order they apply:
  *
- *   1. The same label still in front of the camera is not a new scan. The reader
- *      decodes ~10×/s; a repeat within the guard window is ignored and pushes the
- *      window out while the label stays in frame. After a FAILED pack the window is
- *      short (1.5s), so showing the same label again works without a 5s wait.
- *   2. While a sheet is open the camera is paused and nothing packs.
- *   3. A rack QR is refused with a sheet. It never changes the box — in Single
- *      orders a stray rack code would otherwise change every parcel after it.
+ *   1. The same label still in front of the camera is not a new scan: the reader sees
+ *      it ~15×/s, and reads with no gap between them are one scan. Once the label has
+ *      been out of view for 0.8 s it counts again — so a label that was held, failed,
+ *      undone or left in view under a sheet works just by moving the phone away and
+ *      back. Only a label that was PACKED needs 5 s away, so a wobble can't pack
+ *      the same parcel twice.
+ *   2. While a sheet is open the camera is paused and nothing is packed.
+ *   3. A rack QR is refused with a sheet. It never changes the box — the box stays
+ *      for every label, so a stray rack code would otherwise change every parcel after it.
  *   4. An empty box holds the label at the top of the camera until the contents are
  *      tapped and Pack is pressed. A second label replaces it, and says so.
- *   5. Otherwise the scan IS the confirm: the parcel packs straight away.
+ *   5. Otherwise the scan IS the confirm: the parcel is packed straight away.
  *
- * The box always starts empty on page load (the camera is live as soon as it opens,
- * and a remembered recipe plus a label in view would be a parcel nobody meant).
- * Mode and source ARE remembered per phone.
+ * What is tapped stays in the box after each parcel until Clear — a run of identical
+ * parcels is scan, scan, scan; a different parcel is Clear, then its items. The box
+ * always starts empty on page load (the camera is live as soon as it opens, and a
+ * remembered recipe plus a label in view would be a parcel nobody meant).
+ * The source IS remembered per phone.
  *
  * Sound and colour carry every result; iPhones ignore vibration.
  */
@@ -41,7 +48,6 @@
   var defSrc = D.sources.filter(function (s) { return s.is_default; })[0] || D.sources[0] || { label: '' };
 
   var S = {
-    mode: load('pk.mode', 'single') === 'group' ? 'group' : 'single',
     source: (sourceBy(load('pk.source', '')) || defSrc).label,
     box: {},                 // item_id -> qty. Never persisted.
     held: null, heldNote: null, heldSlip: null,
@@ -70,6 +76,25 @@
   }
   function short(t) { t = String(t || ''); return t.length > 11 ? t.slice(0, 6) + '…' + t.slice(-4) : t; }
   function hhmm(ts) { return ts ? String(ts).slice(11, 16) : ''; }
+  function pulse(el) { el.classList.remove('new'); void el.offsetWidth; el.classList.add('new'); }
+
+  // Scan history: a minute with no scans ends a scan session. Today's list is
+  // newest first and comes from every phone, so the breaks are read off the times alone.
+  var SESSION_GAP_S = 60;
+  function daySecs(ts) {
+    var m = String(ts || '').match(/(\d\d):(\d\d):(\d\d)/);
+    return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0;
+  }
+  function sessions(list) {
+    var out = [], g = null, newer = 0;
+    list.forEach(function (p, i) {
+      var t = daySecs(p.packed_at);
+      if (!g || newer - t > SESSION_GAP_S) { g = { rows: [], to: p.packed_at }; out.push(g); }
+      g.rows.push({ p: p, i: i }); g.from = p.packed_at; newer = t;
+    });
+    out.forEach(function (g) { var a = hhmm(g.from), b = hhmm(g.to); g.span = a === b ? a : a + '–' + b; });
+    return out;
+  }
   function isRackCode(code) {
     if (/^LOC:/i.test(code)) return true;
     return !!(skus[code] || skus[code.replace(/@\d+$/, '')]);
@@ -90,45 +115,73 @@
     });
   }
 
-  // ---------- camera ----------
+  // ---------- camera (assets/scanner.js) ----------
   var qr = null;
   function startCam() {
-    if (!window.Html5Qrcode) { S.camera = 'blocked'; S.camErr = 'Scanner didn’t load. Reload.'; renderCam(); return; }
-    try {
-      qr = new Html5Qrcode('pkReader', { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-      qr.start({ facingMode: 'environment' }, { fps: 15 },
-        function (text) { handleCode(text); }, function () {})
-        .then(function () { S.camera = 'on'; if (S.sheet) pauseCam(); renderCam(); })
-        .catch(function (e) { S.camera = 'blocked'; S.camErr = String((e && e.message) || e || ''); renderCam(); });
-    } catch (e) { S.camera = 'blocked'; S.camErr = String(e); renderCam(); }
+    if (!QP.scanner) { S.camera = 'blocked'; S.camErr = 'Scanner didn’t load. Reload.'; renderCam(); return; }
+    qr = QP.scanner({
+      host: $('pkReader'), frame: document.querySelector('#pkCam .pk-frame'),
+      onCode: function (text) { handleCode(text); },
+      onState: function (st, msg) {
+        if (st === 'on') { S.camera = 'on'; if (S.sheet) pauseCam(); }
+        else if (st === 'blocked') { S.camera = 'blocked'; S.camErr = msg; }
+        renderCam();
+      }
+    });
+    qr.start().catch(function () {});
   }
-  function pauseCam()  { try { if (qr && S.camera === 'on') qr.pause(true); } catch (e) {} }
-  function resumeCam() { try { if (qr && S.camera === 'on') qr.resume(); } catch (e) {} }
+  function pauseCam()  { if (qr) qr.pause(); }
+  function resumeCam() { if (qr) qr.resume(); }
+
+  // ?camdebug=1 lists what happened to the last few codes read ("…4567 repeat ×12"), so a
+  // label that "did nothing" can be explained from a screenshot. A no-op otherwise.
+  var tr = { key: '', n: 0 };
+  function trace(code, what) {
+    if (!qr || !qr.log || !code) return;
+    var again = tr.key === code + '|' + what;
+    tr.key = code + '|' + what; tr.n = again ? tr.n + 1 : 1;
+    qr.log(new Date().toTimeString().slice(0, 8) + ' ' + short(code) + ' ' + what + (tr.n > 1 ? ' ×' + tr.n : ''), again);
+  }
 
   // ---------- the one entry point ----------
-  var REPEAT_MS = 5000, AFTER_FAIL_MS = 1500;
-  var lastCode = null, lastAt = 0, guardMs = REPEAT_MS;
+  var REPEAT_MS = 5000, GAP_MS = 800;
+  var lastCode = null, lastSeen = 0, lastDone = false;   // lastDone: lastCode was packed
+
+  /** Same code, and it hasn't been out of view long enough to count as a new scan. */
+  function isRepeat(code, now) {
+    if (code !== lastCode) return false;
+    var gap = now - lastSeen;
+    lastSeen = now;
+    return gap < (lastDone ? REPEAT_MS : GAP_MS);
+  }
 
   function handleCode(raw, opts) {
+    var r = handle(raw, opts);
+    trace(String(raw == null ? '' : raw).trim(), r);
+    return r;
+  }
+  function handle(raw, opts) {
     opts = opts || {};
     var code = String(raw == null ? '' : raw).trim();
     if (!code) return 'empty';
     var now = Date.now();
-    if (!opts.typed && code === lastCode && now - lastAt < guardMs) { lastAt = now; return 'repeat'; }
-    if (S.sheet || S.busy) { if (code === lastCode) lastAt = now; return 'paused'; }
-    if (!opts.typed) { lastCode = code; lastAt = now; guardMs = REPEAT_MS; }
+    if (!opts.typed && isRepeat(code, now)) return 'repeat';
+    if (S.sheet || S.busy) { if (code === lastCode) lastSeen = now; return 'paused'; }
+    if (!opts.typed) { lastCode = code; lastSeen = now; lastDone = false; }
 
     if (isRackCode(code)) { camFlag('miss'); QP.error(); openSheet({ type: 'rack' }); return 'rack'; }
 
     var ls = boxLines();
     if (!ls.length) {
+      if (S.held === code) { camFlag('hit'); return 'held'; }      // still waiting for its contents
       S.heldNote = (S.held && S.held !== code) ? 'Replaced ' + short(S.held) : null;
       S.held = code; S.heldSlip = opts.slip || null; S.heldForce = false;
       camFlag('hit'); QP.lock(); render();
       checkHeld(code);
       return 'held';
     }
-    pack(code, ls, { slip: opts.slip || null });
+    // Scanning the held label again once its contents are tapped is the same as pressing Pack.
+    pack(code, ls, S.held === code ? { slip: S.heldSlip, force: S.heldForce } : { slip: opts.slip || null });
     return 'packing';
   }
 
@@ -143,8 +196,8 @@
     S.sheet = { type: 'dupalert' }; sheetEl.innerHTML = '';
     pauseCam(); renderCam();
     QP.dupAlert(dup, {
-      onSame: function () { S.sheet = null; lastAt = Date.now(); resumeCam(); if (onSame) onSame(); render(); },
-      onDifferent: function () { S.sheet = null; lastAt = Date.now(); resumeCam(); if (onDifferent) onDifferent(); render(); }
+      onSame: function () { S.sheet = null; lastSeen = Date.now(); lastDone = true; resumeCam(); if (onSame) onSame(); render(); },
+      onDifferent: function () { S.sheet = null; lastSeen = Date.now(); resumeCam(); if (onDifferent) onDifferent(); render(); }
     });
   }
 
@@ -179,12 +232,12 @@
     if (S.busy) return Promise.resolve({ ok: false, reason: 'busy' });   // one parcel in flight at a time
     S.busy = true; QP.beep(); renderCam();
     return post(D.api.pack, {
-      tracking: tracking, source: S.source, mode: S.mode, lines: ls,
+      tracking: tracking, source: S.source, lines: ls,     // the server calls it Single or Group from the lines
       note: o.note || '', slip_image: o.slip || '', allow_duplicate: o.force ? 1 : 0
     }).then(function (d) {
       S.busy = false;
+      trace(tracking || 'no label', d.ok ? 'packed' : (d.reason || 'error'));
       if (d.ok) { packed(d); return d; }
-      guardMs = AFTER_FAIL_MS;
       camFlag('miss');
       if (d.reason !== 'duplicate') QP.error();             // the stop sign has its own, louder sound
       if (d.reason === 'duplicate' && d.dup) {
@@ -201,13 +254,13 @@
       else { toast(d.error || 'Couldn’t pack.', { err: true }); render(); }
       return d;
     }).catch(function () {
-      S.busy = false; guardMs = AFTER_FAIL_MS; camFlag('miss'); QP.error();
+      S.busy = false; camFlag('miss'); QP.error(); trace(tracking || 'no label', 'offline');
       toast('Offline. Nothing packed.', { err: true }); render();
     });
   }
 
   function packed(d) {
-    guardMs = REPEAT_MS;
+    if (d.tracking && d.tracking === lastCode) { lastDone = true; lastSeen = Date.now(); }
     d.lines.forEach(function (l) {
       var it = items[l.item_id];
       if (it && it.loc.id === l.location_id) it.loc.qty = l.left_here;
@@ -219,13 +272,13 @@
     S.last = rec;
     camFlag('hit');
     S.held = null; S.heldNote = null; S.heldSlip = null;
-    if (S.mode === 'group') S.box = {};
     // The flash carries the running count, so the total is visible without looking down.
     S.flash = { text: linesText(rec.lines), trk: d.tracking || 'No label', n: S.today.parcels };
     clearTimeout(flashTimer);
     flashTimer = setTimeout(function () { S.flash = null; renderCam(); }, 900);   // a caption, not a cover: the next label can be scanned straight away
     QP.lock(); QP.success();
     render();
+    pulse($('pkLast'));     // Last scanned keeps the confirmation after the caption has gone
   }
 
   function undo(rec) {
@@ -243,6 +296,7 @@
       S.today.parcels = Math.max(0, S.today.parcels - 1);
       S.today.units = Math.max(0, S.today.units - rec.lines.reduce(function (a, l) { return a + l.qty; }, 0));
       if (S.last === rec) S.last = null;
+      if (rec.tracking && rec.tracking === lastCode) lastDone = false;   // scanning it again is allowed now
       QP.tick();
       toast('Undone · ' + linesText(rec.lines));
       if (S.sheet && S.sheet.type === 'today') renderSheet();
@@ -256,7 +310,7 @@
     S.sheet = null; sheetEl.innerHTML = '';
     // Whatever is still in front of the lens is the label we just dealt with: keep
     // it suppressed until it has been away for the guard window.
-    lastAt = Date.now();
+    lastSeen = Date.now();
     resumeCam(); renderCam();
   }
 
@@ -314,7 +368,7 @@
           '<button type="button" class="btn" data-act="photo">' + (sh.slip ? QP.icon('tick') + ' Photo added' : QP.icon('camera') + ' Add label photo') + '</button>' +
           (sh.err ? '<p class="qp-err">' + esc(sh.err) + '</p>' : '') +
           '<div class="qp-acts"><button type="button" class="btn primary" data-act="type-go">Use number</button>' +
-          '<button type="button" class="btn" data-act="close">Cancel</button></div>';
+          '<button type="button" class="btn" data-act="rescan">' + QP.icon('scan') + ' Scan</button></div>';
     } else if (sh.type === 'nolabel') {
       var s = src();
       h = '<h2>Pack without a label</h2><p>' + esc(linesText(boxLines())) + ' · ' + esc(s.label) +
@@ -343,13 +397,18 @@
             return '<li style="--sc:' + esc(it.color || '#1F2228') + '"><span class="n"><span class="sc-dot"></span>' + esc(it.name || l.name) + '</span>' +
                    '<span class="bar"><i style="width:' + Math.max(4, Math.round(n / top * 100)) + '%"></i></span><b>' + n + '</b></li>';
           }).join('') + '</ul>' : '';
-      h = '<div class="pk-sheethead"><h2>Today · ' + S.today.parcels + ' parcels · ' + S.today.units + ' units</h2>' +
+      var row = function (p, i) {
+        return '<div class="pk-li"><span class="t">' + esc(hhmm(p.packed_at)) + '</span>' +
+               '<span class="w"><b>' + esc(linesText(p.lines)) + '</b><code>' + esc(p.tracking || 'No label') + ' · ' + esc(p.source) +
+               (p.who ? ' · ' + esc(p.who) : '') + '</code></span>' +
+               '<button type="button" class="btn sm" data-act="undo-i" data-i="' + i + '">Undo</button></div>';
+      };
+      h = '<div class="pk-sheethead"><h2>Scan history<small>Today · ' + S.today.parcels + (S.today.parcels === 1 ? ' parcel' : ' parcels') +
+          ' · ' + S.today.units + (S.today.units === 1 ? ' unit' : ' units') + '</small></h2>' +
           '<button type="button" class="btn sm" data-act="close">Close</button></div>' + sum +
-          '<div class="pk-list">' + (list.length ? list.map(function (p, i) {
-            return '<div class="pk-li"><span class="t">' + esc(hhmm(p.packed_at)) + '</span>' +
-                   '<span class="w"><b>' + esc(linesText(p.lines)) + '</b><code>' + esc(p.tracking || 'No label') + ' · ' + esc(p.source) +
-                   (p.who ? ' · ' + esc(p.who) : '') + '</code></span>' +
-                   '<button type="button" class="btn sm" data-act="undo-i" data-i="' + i + '">Undo</button></div>';
+          '<div class="pk-list">' + (list.length ? sessions(list).map(function (g) {
+            return '<div class="pk-sess">' + esc(g.span) + ' · ' + g.rows.length + (g.rows.length === 1 ? ' parcel' : ' parcels') + '</div>' +
+                   g.rows.map(function (r) { return row(r.p, r.i); }).join('');
           }).join('') : '<p class="note">Nothing packed yet.</p>') + '</div>' +
           '<p class="note">Undo returns units to their rack. Customer returns: Orders → Returned.</p>';
     }
@@ -376,10 +435,6 @@
     var s = src();
     app.querySelector('.pk-src .t').textContent = s.label || 'Source';
     app.querySelector('.pk-src .sl').innerHTML = srcMark(s);
-    app.querySelectorAll('.pk-seg button').forEach(function (b) {
-      var on = b.dataset.mode === S.mode;
-      b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
   }
 
   function renderCam() {
@@ -394,7 +449,7 @@
     else if (S.flash) say = QP.icon('tick') + ' Packed · ' + esc(S.flash.text);
     else if (S.held) say = '';
     else if (ls.length) say = 'Scan the shipping label<small>Packs ' + esc(linesText(ls)) + '</small>';
-    else say = 'Scan the shipping label<small>' + (S.mode === 'single' ? 'Tap the item first' : 'Tap what’s in this box first') + '</small>';
+    else say = 'Scan the shipping label<small>Tap what’s in this box first</small>';
     sayEl.innerHTML = say;
     sayEl.classList.toggle('ok', !!S.flash && !S.busy && !S.sheet && S.camera !== 'blocked');
 
@@ -425,18 +480,24 @@
     }).join('');
     var ls = boxLines();
     var sum = $('pkSum');
-    sum.textContent = ls.length ? linesText(ls) : (S.mode === 'single' ? 'Tap an item' : 'Tap each item');
+    sum.textContent = ls.length ? linesText(ls) : 'Tap each item';
     sum.classList.toggle('empty', !ls.length);
     $('pkClear').hidden = !ls.length;
   }
 
+  // Last scanned: the parcel this screen just packed (Undo right here) or, after a reload, the
+  // newest one this person packed today — shown without Undo; Scan history has that.
+  function lastMine() {
+    for (var i = 0; i < S.today.list.length; i++) if (S.today.list[i].who === D.me) return S.today.list[i];
+    return null;
+  }
   function renderStrip() {
-    var l = S.last;
-    $('pkLast').innerHTML = l
-      ? '<span class="tick">' + QP.icon('tick') + '</span><span class="txt"><b>' + esc(linesText(l.lines)) + '</b><code>' + esc(l.tracking ? short(l.tracking) : 'No label') +
-        ' · ' + esc(hhmm(l.packed_at)) + '</code></span><button type="button" class="btn sm" data-act="undo-last">Undo</button>'
-      : '<span class="idle">No parcels yet</span>';
-    $('pkToday').innerHTML = '<b>' + S.today.parcels + '</b><span>' + (S.today.parcels === 1 ? 'parcel' : 'parcels') + ' today</span>' + QP.icon('chevron');
+    var l = S.last || lastMine();
+    $('pkLast').innerHTML = '<span class="txt"><span class="pk-lbl">Last scanned</span>' + (l
+        ? '<b>' + esc(linesText(l.lines)) + '</b><code>' + esc(l.tracking ? short(l.tracking) : 'No label') + ' · ' + esc(hhmm(l.packed_at)) + '</code>'
+        : '<span class="idle">Nothing yet</span>') + '</span>' +
+      (S.last ? '<button type="button" class="btn sm" data-act="undo-last">Undo</button>' : '');
+    $('pkToday').innerHTML = '<span class="pk-lbl">Scan history</span><span class="n"><b>' + S.today.parcels + '</b> today</span>' + QP.icon('chevron');
   }
 
   function render() { renderTop(); renderCam(); renderTiles(); renderStrip(); }
@@ -452,20 +513,19 @@
     var act = el.dataset.act, id = +el.dataset.id, sh = S.sheet;
     if (act === 'scrim') { if (e.target === el) closeSheet(); return; }
     switch (act) {
-      case 'mode':
-        S.mode = el.dataset.mode; save('pk.mode', S.mode);
-        if (S.mode === 'single') { var ls = boxLines(); if (ls.length > 1) { S.box = {}; S.box[ls[0].item_id] = ls[0].qty; } }
-        QP.tick(); render(); break;
-      case 'tile':
-        if (S.mode === 'single') { if (!S.box[id]) { S.box = {}; S.box[id] = 1; } }
-        else S.box[id] = (S.box[id] || 0) + 1;
-        QP.tick(); render(); break;
+      case 'tile':                                       // any mix: a tap always adds one
       case 'plus': S.box[id] = (S.box[id] || 0) + 1; QP.tick(); render(); break;
       case 'sub': S.box[id] = Math.max(0, (S.box[id] || 0) - 1); if (!S.box[id]) delete S.box[id]; QP.tick(); render(); break;
       case 'clear': S.box = {}; render(); break;
       case 'src': openSheet({ type: 'src' }); break;
       case 'src-pick': S.source = el.dataset.src; save('pk.source', S.source); closeSheet(); render(); break;
       case 'type': openSheet({ type: 'type' }); break;
+      case 'rescan':
+        // Back to the live camera, ready for the label still in view: a code that wasn't
+        // packed reads at once. A packed one keeps its 5 s guard, so it can't ring the stop sign.
+        closeSheet();
+        if (!lastDone) lastCode = null;
+        break;
       case 'photo': $('pkSlipFile').click(); break;
       case 'type-go': {
         var v = ($('pkTyped').value || '').trim().toUpperCase();
@@ -548,5 +608,5 @@
 
   // Test hook: drive camera reads (including rapid repeats) without a camera.
   window.__packTest = { handleCode: handleCode, state: S, items: items, render: render,
-                        guard: function () { return { lastCode: lastCode, lastAt: lastAt, guardMs: guardMs }; } };
+                        guard: function () { return { lastCode: lastCode, lastSeen: lastSeen, lastDone: lastDone }; } };
 })();

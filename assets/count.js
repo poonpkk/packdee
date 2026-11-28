@@ -70,9 +70,10 @@
 
   function startScan() {
     if (scanning) return;
-    if (!qr) qr = new Html5Qrcode('cnReader', { verbose: false });
-    qr.start({ facingMode: 'environment' }, { fps: 10 },
-      onScan, function () {})
+    if (!window.QP || !QP.scanner) { cam.classList.add('off'); hint.textContent = 'Scanner didn’t load. Reload.'; return; }
+    if (!qr) qr = QP.scanner({ host: document.getElementById('cnReader'), frame: cam.querySelector('.pk-frame'),
+                               onCode: function (text) { onScan(text); } });
+    qr.start()
       .then(function () { scanning = true; cam.classList.remove('off', 'paused'); })
       .catch(function (e) { cam.classList.add('off'); hint.textContent = 'Camera unavailable. Allow camera access.'; });
   }

@@ -2,10 +2,9 @@
 /**
  * Pack — one screen for every parcel.
  *
- *   Single orders — one item per box. Tap it once; every label scanned after that
- *                   packs one parcel. The choice stays until you change it.
- *   Group orders  — two or more items. Tap what's in this box, scan its label;
- *                   the scan is the confirm, and the box clears for the next one.
+ * Tap what's in the box — any mix of items, + / − for more than one of an item — then
+ * scan its label; the scan is the confirm. The box stays for every label after it until
+ * Clear, so a pile of identical parcels is one tap, then scan, scan, scan.
  *
  * The camera is live as soon as the page opens, and the box ALWAYS starts empty: a
  * remembered recipe plus a label already in view would be a parcel nobody packed.
@@ -17,8 +16,8 @@
  * everything secondary opens as a sheet. assets/pack.js has the rules.
  *
  * Layout: camera-first. The title, ? and source float over the top of the
- * camera, the Single/Group segment over its lower edge; the box panel below
- * overlaps the camera slightly. CSS: the "Pack — camera-first" section of assets/app.css.
+ * camera, the caption over its lower edge; the box panel below overlaps the camera
+ * slightly. CSS: the "Pack — camera-first" section of assets/app.css.
  */
 require_once __DIR__ . '/lib/layout.php';
 require_once __DIR__ . '/lib/orders.php';
@@ -76,10 +75,6 @@ header_html('Pack', 'pack', null, ['body_class' => 'pk-page']);
     <div class="pk-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="pk-say" id="pkSay" aria-live="polite"></div>
     <div id="pkCamOver"></div>
-    <div class="pk-seg" role="tablist" aria-label="Order type">
-      <button type="button" role="tab" data-act="mode" data-mode="single"><b>Single orders</b><small>1 item</small></button>
-      <button type="button" role="tab" data-act="mode" data-mode="group"><b>Group orders</b><small>2+ items</small></button>
-    </div>
   </div>
 
   <div class="pk-panel">
@@ -102,6 +97,6 @@ header_html('Pack', 'pack', null, ['body_class' => 'pk-page']);
 <input type="file" id="pkSlipFile" accept="image/*" capture="environment" hidden>
 
 <script id="pkData" type="application/json"><?= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= e(asset_url('assets/scanner.js')) ?>"></script>
 <script src="<?= e(asset_url('assets/pack.js')) ?>"></script>
 <?php footer_html('pack');

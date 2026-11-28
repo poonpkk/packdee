@@ -2,7 +2,7 @@
 /** PDO connection — shared by every page. */
 
 // Bump this when you ship changes; shown in the sidebar + changelog page.
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 // Default time zone until config.php says otherwise ('timezone' key).
 date_default_timezone_set('Asia/Bangkok');

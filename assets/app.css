@@ -705,12 +705,6 @@ a.scard{display:block;color:inherit}
 .pk-src{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:999px;
   padding:6px 14px;min-height:44px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:var(--ink)}
 .pk-src .dot,.pk-srcrow .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:0 0 auto}
-.pk-seg{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:3px;background:var(--paper-2);border-radius:10px;padding:3px}
-.pk-seg button{border:0;background:none;border-radius:10px;min-height:46px;padding:4px 6px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;line-height:1.15;color:var(--muted);font:inherit;cursor:pointer}
-.pk-seg button b{font-size:15px}
-.pk-seg button small{font-size:11px}
-.pk-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(17,18,21,.12)}
 
 .pk-cam{flex:1 1 auto;min-height:120px;position:relative;background:var(--night);border-radius:14px;overflow:hidden}
 .pk-reader{position:absolute;inset:0}
@@ -768,16 +762,22 @@ a.scard{display:block;color:inherit}
 
 .pk-strip{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .pk-last{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 10px;min-height:52px;min-width:0}
-.pk-last .tick{width:26px;height:26px;border-radius:50%;background:var(--ok-tint);color:var(--ok);display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 auto}
 .pk-last .txt{flex:1;min-width:0;line-height:1.2}
 .pk-last .txt b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk-last .txt code{font-size:11.5px;color:var(--muted)}
-.pk-last .idle{color:var(--muted);font-size:13px}
+.pk-last .idle{display:block;color:var(--muted);font-size:13px}
+/* "Last scanned" / "Scan history": a small label on each box of the strip */
+.pk-strip .pk-lbl{display:block;font-size:10.5px;line-height:1.3;margin-bottom:1px}
+/* A scan that went through: Last scanned glows green, then settles */
+.pk-last.new{animation:pkNew 1.6s ease-out}
+@keyframes pkNew{from{background:var(--ok-tint);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ok) 50%,transparent)}}
 .pk-last .btn.sm,.pk-sheethead .btn.sm,.pk-li .btn.sm{min-height:40px;padding:6px 12px;font-size:13.5px}
 .pk-today{border:1px solid var(--line);background:#fff;border-radius:14px;min-height:52px;padding:4px 12px;display:flex;flex-direction:column;
   align-items:flex-start;justify-content:center;line-height:1.15;font:inherit;cursor:pointer;color:var(--ink)}
 .pk-today b{font-size:18px;font-variant-numeric:tabular-nums}
 .pk-today span{font-size:11.5px;color:var(--muted)}
+.pk-today .n{font-size:12px}
+.pk-today .n b{color:var(--ink);margin-right:1px}
 
 .pk-paused{font-size:12px;font-weight:800;color:var(--err)}
 .pk-band{display:flex;gap:10px;align-items:flex-start}
@@ -796,7 +796,13 @@ a.scard{display:block;color:inherit}
 .pk-srcrow.on{border-color:var(--accent);background:var(--accent-tint)}
 .pk-sheethead{display:flex;align-items:center;gap:10px}
 .pk-sheethead h2{flex:1;font-size:17px}
+.pk-sheethead h2 small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--muted)}
 .pk-list{display:flex;flex-direction:column;max-height:52vh;overflow:auto}
+/* Scan history: a divider with the time span and count opens each scan session */
+.pk-sess{display:flex;align-items:center;gap:10px;padding:14px 0 4px;font-size:12px;font-weight:700;color:var(--muted);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.pk-sess::after{content:'';flex:1;height:1.5px;border-radius:1px;background:var(--line)}
+.pk-sess:first-child{padding-top:2px}
 .pk-li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .pk-li .t{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .pk-li .w{min-width:0;line-height:1.25}
@@ -861,12 +867,12 @@ h1,h2,h3{letter-spacing:-.012em}
 
 /* ---------- Pressed states: every tappable surface answers the finger ---------- */
 :where(.btn,.round,.preset,.tile,.chip-btn,.qp-chip,.src-btn,.adj-btn,.itile,.itemrow,.bottomnav a,.mn-grid a,.mn-out,
-  .hm-hero,.hm-rack,.pk-tile .main,.pk-src,.pk-help,.pk-seg button,.pk-srcrow,.pk-today,.pk-nolabel,.pk-link,
+  .hm-hero,.hm-rack,.pk-tile .main,.pk-src,.pk-help,.pk-srcrow,.pk-today,.pk-nolabel,.pk-link,
   .rf-from,.rf-q,.fab,.topbar .back,.tb-icon){
   transition:transform var(--t-press) var(--ease),background-color var(--t-state) var(--ease),
     border-color var(--t-state) var(--ease),box-shadow var(--t-state) var(--ease),color var(--t-state) var(--ease),opacity var(--t-state)}
 :where(.btn,.round,.preset,.tile,.chip-btn,.qp-chip,.src-btn,.adj-btn,.itile,.mn-grid a,.mn-out,.hm-hero,
-  .pk-tile .main,.pk-src,.pk-help,.pk-seg button,.pk-srcrow,.pk-today,.pk-nolabel,.rf-from,.rf-q,.fab):active:not(:disabled){transform:scale(.97)}
+  .pk-tile .main,.pk-src,.pk-help,.pk-srcrow,.pk-today,.pk-nolabel,.rf-from,.rf-q,.fab):active:not(:disabled){transform:scale(.97)}
 :where(.itemrow,.hm-rack):active{background:var(--bg)}
 
 /* ---------- Shell ---------- */
@@ -987,8 +993,6 @@ h1,h2,h3{letter-spacing:-.012em}
 .pk-src{border-color:var(--hair);box-shadow:var(--e1)}
 .pk-src .dot{box-shadow:0 0 0 3px rgba(31,34,40,.06)}
 .pk-src .i{font-size:14px;color:var(--muted)}
-.pk-seg{background:var(--paper-2)}
-.pk-seg button.on{box-shadow:0 1px 2px rgba(31,34,40,.08),0 2px 8px rgba(31,34,40,.06)}
 .pk-tile{border-color:var(--hair);box-shadow:var(--e1);
   transition:border-color var(--t-state) var(--ease),box-shadow var(--t-state) var(--ease),background-color var(--t-state)}
 .pk-tile.sel{border:2px solid var(--accent);background:var(--accent-tint);box-shadow:0 6px 16px -8px rgba(17,18,21,.22)}
@@ -999,7 +1003,6 @@ h1,h2,h3{letter-spacing:-.012em}
 .pk-tile.sel .nm{padding-right:16px}
 .pk-tile .step button{border-color:var(--accent-soft);border-radius:10px}
 .pk-tile .step button .i{font-size:18px}
-.pk-last .tick{font-size:16px}
 .pk-tile .pk-q{position:absolute;left:10px;bottom:9px;font-size:24px;font-weight:800;line-height:1;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums;color:var(--ink);pointer-events:none}
 .pk-tile .pk-q small{font-size:11px;font-weight:600;letter-spacing:0;color:var(--muted);margin-left:4px}
@@ -1097,10 +1100,10 @@ h1,h2,h3{letter-spacing:-.012em}
 
 /* ==================== Pack — camera-first ==================== */
 /* Camera-first. The camera reaches the top of the screen; title, ? and source float on
- * it as glass chips, the Single/Group segment sits on its lower edge. The white box
+ * it as glass chips, the caption sits on its lower edge. The white box
  * panel below overlaps the camera by 16px. Height budget at 393×659 (nav 63px):
- *   panel = 12 + 24 (head) + 8 + 108 (tiles) + 8 + 52 (strip) + 10 = 222
- *   camera = 596 − 222 + 16 = 390   (was 257)
+ *   panel = 12 + 24 (head) + 8 + 108 (tiles) + 8 + 56 (strip) + 10 = 226
+ *   camera = 596 − 226 + 16 = 386   (was 257)
  * The camera still takes whatever is left, so more items shrink it, nothing else.
  */
 
@@ -1142,10 +1145,10 @@ h1,h2,h3{letter-spacing:-.012em}
 .pk-page .pk-src .i{color:rgba(255,255,255,.75)}
 
 /* Viewfinder: between the chips and the caption */
-.pk-page .pk-frame{left:16%;right:16%;top:calc(var(--pk-safe) + 74px);bottom:calc(var(--pk-under) + 128px)}
+.pk-page .pk-frame{left:16%;right:16%;top:calc(var(--pk-safe) + 74px);bottom:calc(var(--pk-under) + 70px)}
 
-/* Caption: a small glass pill above the segment; empty while a label is held */
-.pk-page .pk-say{z-index:2;left:50%;right:auto;bottom:calc(var(--pk-under) + 74px);transform:translateX(-50%);
+/* Caption: a small glass pill on the camera's lower edge; empty while a label is held */
+.pk-page .pk-say{z-index:2;left:50%;right:auto;bottom:calc(var(--pk-under) + 12px);transform:translateX(-50%);
   width:max-content;max-width:calc(100% - 32px);padding:6px 14px 7px;border-radius:14px;
   background:rgba(17,18,21,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
   color:#fff;font-size:var(--fs-md);line-height:1.25;text-shadow:none}
@@ -1162,21 +1165,10 @@ h1,h2,h3{letter-spacing:-.012em}
 
 /* A short camera (two rows of tiles, small phones): tighter viewfinder, one-line caption */
 @container pkcam (max-height:320px){
-  .pk-page .pk-frame{left:20%;right:20%;top:calc(var(--pk-safe) + 62px);bottom:calc(var(--pk-under) + 104px)}
-  .pk-page .pk-say{bottom:calc(var(--pk-under) + 68px);padding:5px 12px}
+  .pk-page .pk-frame{left:20%;right:20%;top:calc(var(--pk-safe) + 62px);bottom:calc(var(--pk-under) + 46px)}
+  .pk-page .pk-say{bottom:calc(var(--pk-under) + 10px);padding:5px 12px}
   .pk-page .pk-cam:not(.off) .pk-say small{display:none}
 }
-
-/* Segment on the camera's lower edge */
-.pk-page .pk-seg{position:absolute;z-index:4;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
-  bottom:calc(var(--pk-under) + 12px);padding:3px;gap:3px;border-radius:14px;
-  background:rgba(17,18,21,.46);border:1px solid rgba(255,255,255,.14);
-  -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
-  box-shadow:0 6px 20px rgba(0,0,0,.22)}
-.pk-page .pk-seg button{min-height:44px;border-radius:11px;color:rgba(255,255,255,.82);padding:3px 6px}
-.pk-page .pk-seg button small{color:rgba(255,255,255,.6)}
-.pk-page .pk-seg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.pk-page .pk-seg button.on small{color:var(--muted)}
 
 /* Overlays: held label and "Pack without label" sit under the chips */
 .pk-page .pk-held{z-index:3;left:10px;right:10px;top:calc(var(--pk-safe) + 64px);border-radius:var(--r-lg);
@@ -1680,6 +1672,29 @@ h1,h2,h3{letter-spacing:-.012em}
 .pk-page .pk-say.ok .i{font-size:1.05em;vertical-align:-3px;margin-right:4px}
 /* No timeline connector between activity icons; the row dividers are enough */
 .hm-recent .row:not(:last-child) .dot::after{content:none;display:none}
+
+/* ---------- Shared camera scanner (assets/scanner.js) ---------- */
+.qs-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
+  transform-origin:50% 50%;transition:transform .2s var(--ease,ease)}
+.qs-ctl{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:3;
+  display:flex;flex-direction:column;gap:10px}
+.qs-btn{width:44px;height:44px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.28);
+  background:rgba(17,18,21,.46);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  color:#fff;font:600 14px/1 var(--mono);letter-spacing:0;font-variant-numeric:tabular-nums;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  box-shadow:0 4px 14px rgba(0,0,0,.22);transition:transform .12s var(--ease,ease),background .15s}
+.qs-btn:active{transform:scale(.92)}
+.qs-btn .i{font-size:19px}
+.qs-btn.on{background:var(--card);color:var(--ink);border-color:var(--card)}
+.pk-cam.paused .qs-ctl,.pk-cam.off .qs-ctl{opacity:.35;pointer-events:none}
+.qs-dbg{position:absolute;left:8px;bottom:8px;z-index:4;max-width:calc(100% - 70px);pointer-events:none;
+  font:10.5px/1.4 var(--mono);color:#fff;background:rgba(17,18,21,.72);
+  border-radius:8px;padding:6px 8px;white-space:pre;overflow:hidden}
+.pk-page .qs-dbg{bottom:calc(var(--pk-under) + 60px);font-size:9.5px;opacity:.9}
+#histReader:not(.hidden){position:relative;aspect-ratio:4/3;background:var(--night);border-radius:var(--r-lg);overflow:hidden}
+#histReader .qs-ctl{right:8px}
+#reader{position:relative;aspect-ratio:4/3}
+@media (prefers-reduced-motion:reduce){.qs-video{transition:none}}
 
 /* ==========================================================================
    PackDee layer: the AI diwa brand. Paper + graphite, one red (--stamp).

@@ -25,6 +25,6 @@ header_html('Check', 'check', null, ['body_class' => 'ck-page']);
   </section>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= e(asset_url('assets/scanner.js')) ?>"></script>
 <script src="<?= e(asset_url('assets/scan.js')) ?>"></script>
 <?php footer_html('check');
