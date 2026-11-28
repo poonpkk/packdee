@@ -35,26 +35,28 @@ $locMax     = $locRows ? max(array_map(fn($l) => (int)$l['units'], $locRows)) : 
 $bayLabels  = get_packing_bay_labels();
 $bayName    = get_packing_bay_name();
 
-header_html('Inventory', 'items', base_url('menu.php'));
+/** Unit as shown: the default "pcs" reads ชิ้น in Thai; English adds an s when needed. */
+
+header_html(t('items.title'), 'items', base_url('menu.php'));
 ?>
 <div class="bar">
-  <h1>Inventory</h1>
+  <h1><?= te('items.title') ?></h1>
 </div>
 
 <div class="statbar inv-stats">
-  <div class="s"><small>Items</small><b><?= count($active) ?></b></div>
-  <div class="s"><small>In stock</small><b><?= number_format($totalQty) ?></b></div>
-  <div class="s<?= $lowCount ? ' warn' : '' ?>"><small>Low stock</small><b><?= $lowCount ?></b></div>
-  <a class="btn primary inv-new" href="<?= e(base_url('admin/item_edit.php')) ?>"><?= icon('plus') ?> New item</a>
+  <div class="s"><small><?= te('items.stat_items') ?></small><b><?= count($active) ?></b></div>
+  <div class="s"><small><?= te('items.stat_stock') ?></small><b><?= number_format($totalQty) ?></b></div>
+  <div class="s<?= $lowCount ? ' warn' : '' ?>"><small><?= te('items.stat_low') ?></small><b><?= $lowCount ?></b></div>
+  <a class="btn primary inv-new" href="<?= e(base_url('admin/item_edit.php')) ?>"><?= icon('plus') ?> <?= te('items.new') ?></a>
 </div>
 
 <?php if ($locRows || $arr['hidden_count']): ?>
-<div class="section-h"><h2>Stock by location</h2>
+<div class="section-h"><h2><?= te('items.by_loc') ?></h2>
   <form method="get" class="viewctl"><select name="loc_sort" onchange="this.form.submit()">
-    <option value="units" <?= $locSort === 'units' ? 'selected' : '' ?>>Most units</option>
-    <option value="low"   <?= $locSort === 'low'   ? 'selected' : '' ?>>Lowest first</option>
-    <option value="name"  <?= $locSort === 'name'  ? 'selected' : '' ?>>A–Z</option>
-  </select><noscript><button class="btn ghost tiny" type="submit">Sort</button></noscript></form>
+    <option value="units" <?= $locSort === 'units' ? 'selected' : '' ?>><?= te('items.sort_units') ?></option>
+    <option value="low"   <?= $locSort === 'low'   ? 'selected' : '' ?>><?= te('items.sort_lowest') ?></option>
+    <option value="name"  <?= $locSort === 'name'  ? 'selected' : '' ?>><?= te('items.sort_az') ?></option>
+  </select><noscript><button class="btn ghost tiny" type="submit"><?= te('items.sort') ?></button></noscript></form>
 </div>
 <div class="loclist">
   <?php foreach ($locRows as $l): $q = (int)$l['units'];
@@ -63,16 +65,16 @@ header_html('Inventory', 'items', base_url('menu.php'));
         $kids  = $l['children'] ?? []; ?>
     <div class="locrow <?= $isBay ? 'bay' : '' ?><?= $isBay && $q < RACK_LOW ? ' low' : '' ?><?= $isPin ? ' pinned' : '' ?>">
       <div class="loc-h">
-        <span class="loc-name"><?= $isPin ? '<span class="pin-mark" title="Pinned">' . icon('pin') . '</span> ' : '' ?><?= e($l['label']) ?>
-          <?= $isBay ? '<span class="loc-tag">' . e($bayName ?? 'Packing') . '</span>' : '' ?></span>
-        <span class="loc-qty"><?= $isBay && $q < RACK_LOW ? '<span class="lowtag">Low</span> ' : '' ?><?= number_format($q) ?></span>
+        <span class="loc-name"><?= $isPin ? '<span class="pin-mark" title="' . te('items.pinned') . '">' . icon('pin') . '</span> ' : '' ?><?= e($l['label']) ?>
+          <?= $isBay ? '<span class="loc-tag">' . e($bayName ?? t('items.packing')) . '</span>' : '' ?></span>
+        <span class="loc-qty"><?= $isBay && $q < RACK_LOW ? '<span class="lowtag">' . te('status.low') . '</span> ' : '' ?><?= number_format($q) ?></span>
       </div>
       <div class="loc-bar"><i style="width:<?= $locMax > 0 ? round($q / $locMax * 100) : 0 ?>%"></i></div>
-      <div class="loc-sub"><?= (int)$l['skus'] ?> item<?= (int)$l['skus'] === 1 ? '' : 's' ?>
+      <div class="loc-sub"><?= te('items.loc_items', ['n' => (int)$l['skus']]) ?>
         · <?= $totalQty > 0 ? round($q / $totalQty * 100) : 0 ?>%</div>
       <?php if ($kids): ?>
         <details class="loc-kids">
-          <summary><?= count($kids) ?> levels</summary>
+          <summary><?= te('items.levels', ['n' => count($kids)]) ?></summary>
           <?php foreach ($kids as $k): ?>
             <div class="kidrow"><span><?= e($k['label']) ?></span><b><?= number_format((int)$k['units']) ?></b></div>
           <?php endforeach; ?>
@@ -81,29 +83,28 @@ header_html('Inventory', 'items', base_url('menu.php'));
     </div>
   <?php endforeach; ?>
   <?php if ($arr['hidden_count']): ?>
-    <div class="lochidden"><?= number_format($arr['hidden_units']) ?> in
-      <?= $arr['hidden_count'] ?> hidden location<?= $arr['hidden_count'] === 1 ? '' : 's' ?>
-      · <a href="<?= e(base_url('admin/settings.php')) ?>">Manage</a>
+    <div class="lochidden"><?= te('items.hidden', ['units' => number_format($arr['hidden_units']), 'n' => $arr['hidden_count']]) ?>
+      · <a href="<?= e(base_url('admin/settings.php')) ?>"><?= te('items.manage') ?></a>
     </div>
   <?php endif; ?>
 </div>
 <?php endif; ?>
 
-<div class="section-h"><h2>All items</h2>
+<div class="section-h"><h2><?= te('items.all') ?></h2>
   <form method="get" class="viewctl">
     <input type="hidden" name="loc_sort" value="<?= e($locSort) ?>">
     <select name="sku_sort" onchange="this.form.submit()">
-      <option value="rack" <?= $skuSort === 'rack' ? 'selected' : '' ?>>Location</option>
-      <option value="low"  <?= $skuSort === 'low'  ? 'selected' : '' ?>>Low stock first</option>
-      <option value="name" <?= $skuSort === 'name' ? 'selected' : '' ?>>Name A–Z</option>
-      <option value="sku"  <?= $skuSort === 'sku'  ? 'selected' : '' ?>>SKU code</option>
-      <option value="qty"  <?= $skuSort === 'qty'  ? 'selected' : '' ?>>Most stock</option>
+      <option value="rack" <?= $skuSort === 'rack' ? 'selected' : '' ?>><?= te('items.sort_rack') ?></option>
+      <option value="low"  <?= $skuSort === 'low'  ? 'selected' : '' ?>><?= te('items.sort_low') ?></option>
+      <option value="name" <?= $skuSort === 'name' ? 'selected' : '' ?>><?= te('items.sort_name') ?></option>
+      <option value="sku"  <?= $skuSort === 'sku'  ? 'selected' : '' ?>><?= te('items.sort_sku') ?></option>
+      <option value="qty"  <?= $skuSort === 'qty'  ? 'selected' : '' ?>><?= te('items.sort_qty') ?></option>
     </select>
     <select name="compact_rows" onchange="this.form.submit()">
-      <option value="0" <?= $compact ? '' : 'selected' ?>>Detailed</option>
-      <option value="1" <?= $compact ? 'selected' : '' ?>>Compact</option>
+      <option value="0" <?= $compact ? '' : 'selected' ?>><?= te('items.detailed') ?></option>
+      <option value="1" <?= $compact ? 'selected' : '' ?>><?= te('items.compact') ?></option>
     </select>
-    <noscript><button class="btn ghost tiny" type="submit">Apply</button></noscript>
+    <noscript><button class="btn ghost tiny" type="submit"><?= te('items.apply') ?></button></noscript>
   </form>
 </div>
 <div class="list">
@@ -115,10 +116,8 @@ header_html('Inventory', 'items', base_url('menu.php'));
         <span class="sku"><?= e($it['sku']) ?></span>
         <div class="nm"><?= e($it['name']) ?></div>
         <span class="sub">
-          <strong class="<?= $totLow ? 'low' : '' ?>"><?= number_format((int)$it['qty']) ?>
-            <?php // A unit already written as a plural ("units") must not become "bottless". ?>
-            <?= e($it['unit'] . ((int)$it['qty'] === 1 || substr($it['unit'], -1) === 's' ? '' : 's')) ?></strong> total
-          <?= $low ? '<span class="lowtag">Low</span>' : '' ?>
+          <strong class="<?= $totLow ? 'low' : '' ?>"><?= te('items.total', ['qty' => number_format((int)$it['qty']) . ' ' . unit_label((string)$it['unit'], (int)$it['qty'])]) ?></strong>
+          <?= $low ? '<span class="lowtag">' . te('status.low') . '</span>' : '' ?>
         </span>
         <?php $locs = $locsByItem[(int)$it['id']] ?? []; ?>
         <?php if ($compact): /* chips hidden by choice — say nothing at all */ ?>
@@ -131,24 +130,24 @@ header_html('Inventory', 'items', base_url('menu.php'));
             <?php endforeach; ?>
           </span>
         <?php else: ?>
-          <span class="sub small">No locations yet</span>
+          <span class="sub small"><?= te('items.no_locs') ?></span>
         <?php endif; ?>
       </span>
       <span class="go"><?= icon('chevron') ?></span>
     </a>
   <?php endforeach; ?>
-  <?php if (!$items): ?><div class="itemrow"><span class="meta">No items yet.</span></div><?php endif; ?>
+  <?php if (!$items): ?><div class="itemrow"><span class="meta"><?= te('items.empty') ?></span></div><?php endif; ?>
 </div>
 
-<div class="section-h"><h2>Tools</h2></div>
+<div class="section-h"><h2><?= te('items.tools') ?></h2></div>
 <div class="menu">
-  <a href="<?= e(base_url('refill.php')) ?>"><span class="ic"><?= icon('move') ?></span>Refill racks<span class="go"><?= icon('chevron') ?></span></a>
-  <a href="<?= e(base_url('admin/audit.php')) ?>"><span class="ic"><?= icon('scale') ?></span>Stock audit<span class="go"><?= icon('chevron') ?></span></a>
-  <a href="<?= e(base_url('admin/adjust.php')) ?>"><span class="ic"><?= icon('adjust') ?></span>Adjust stock<span class="go"><?= icon('chevron') ?></span></a>
-  <a href="<?= e(base_url('admin/label.php?all=1')) ?>"><span class="ic"><?= icon('printer') ?></span>Print QR labels<span class="go"><?= icon('chevron') ?></span></a>
-  <a href="<?= e(base_url('admin/items_csv.php?action=export')) ?>"><span class="ic"><?= icon('download') ?></span>Export items<span class="go"><?= icon('chevron') ?></span></a>
-  <a href="<?= e(base_url('admin/items_csv.php?action=template')) ?>"><span class="ic"><?= icon('file') ?></span>Import template<span class="go"><?= icon('chevron') ?></span></a>
-  <a href="<?= e(base_url('admin/items_csv.php')) ?>"><span class="ic"><?= icon('upload') ?></span>Import items<span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('refill.php')) ?>"><span class="ic"><?= icon('move') ?></span><?= te('nav.refill') ?><span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/audit.php')) ?>"><span class="ic"><?= icon('scale') ?></span><?= te('items.audit') ?><span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/adjust.php')) ?>"><span class="ic"><?= icon('adjust') ?></span><?= te('items.adjust') ?><span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/label.php?all=1')) ?>"><span class="ic"><?= icon('printer') ?></span><?= te('items.print') ?><span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/items_csv.php?action=export')) ?>"><span class="ic"><?= icon('download') ?></span><?= te('items.export') ?><span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/items_csv.php?action=template')) ?>"><span class="ic"><?= icon('file') ?></span><?= te('items.template') ?><span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/items_csv.php')) ?>"><span class="ic"><?= icon('upload') ?></span><?= te('items.import') ?><span class="go"><?= icon('chevron') ?></span></a>
 </div>
 
 <?php footer_html('items');

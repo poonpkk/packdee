@@ -35,19 +35,19 @@ if ($action === 'template') {
 $report = null; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!check_csrf($_POST['csrf'] ?? null)) {
-        $err = 'Session expired. Reload.';
+        $err = t('item.err_expired');
     } elseif (empty($_FILES['csv']['tmp_name']) || !is_uploaded_file($_FILES['csv']['tmp_name'])) {
-        $err = 'Choose a CSV file.';
+        $err = t('csv.err_file');
     } else {
         $fh = fopen($_FILES['csv']['tmp_name'], 'r');
         $header = fgetcsv($fh);
-        if (!$header) { $err = 'Empty file.'; }
+        if (!$header) { $err = t('csv.err_empty'); }
         else {
             // Excel's "CSV UTF-8" starts the file with a byte-order mark; drop it or "sku" isn't found.
             $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$header[0]);
             $map = array_flip(array_map(fn($h) => strtolower(trim((string)$h)), $header));
             if (!isset($map['sku'], $map['name'])) {
-                $err = 'Needs sku and name columns. Use the template.';
+                $err = t('csv.err_cols');
             } else {
                 $get = fn($r, $k, $d = '') => isset($map[$k], $r[$map[$k]]) ? trim($r[$map[$k]]) : $d;
                 $find   = db()->prepare('SELECT id, qty FROM items WHERE sku = ?');
@@ -107,29 +107,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $added++;
                     } catch (PDOException $e) { $skipped++; }
                 }
-                $report = "$added imported." . ($skipped ? " $skipped skipped." : '');
+                $report = t('csv.report', ['n' => $added]) . ($skipped ? ' ' . t('csv.skipped', ['n' => $skipped]) : '');
             }
         }
         if (is_resource($fh)) fclose($fh);
     }
 }
 
-header_html('Import & export', 'items', base_url('admin/index.php'));
+header_html(t('csv.title'), 'items', base_url('admin/index.php'));
 ?>
-<div class="bar"><h1>Import &amp; export</h1><a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>">Back</a></div>
+<div class="bar"><h1><?= te('csv.title') ?></h1><a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>"><?= te('common.back') ?></a></div>
 
 <div class="menu" style="margin-bottom:18px">
-  <a href="<?= e(base_url('admin/items_csv.php?action=export')) ?>"><span class="ic"><?= icon('download') ?></span>Export items<span class="go"><?= icon('chevron') ?></span></a>
-  <a href="<?= e(base_url('admin/items_csv.php?action=template')) ?>"><span class="ic"><?= icon('file') ?></span>Import template<span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/items_csv.php?action=export')) ?>"><span class="ic"><?= icon('download') ?></span><?= te('items.export') ?><span class="go"><?= icon('chevron') ?></span></a>
+  <a href="<?= e(base_url('admin/items_csv.php?action=template')) ?>"><span class="ic"><?= icon('file') ?></span><?= te('items.template') ?><span class="go"><?= icon('chevron') ?></span></a>
 </div>
 
 <form class="card form" method="post" enctype="multipart/form-data">
-  <h1>Import items</h1>
+  <h1><?= te('items.import') ?></h1>
   <?php if ($err): ?><p class="err"><?= e($err) ?></p><?php endif; ?>
   <?php if ($report): ?><p style="color:var(--ok)"><?= e($report) ?></p><?php endif; ?>
   <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-  <label>CSV file<input type="file" name="csv" accept=".csv,text/csv" required></label>
-  <button class="btn primary" type="submit">Import</button>
-  <p class="note" style="margin-top:12px">Matches on <code>sku</code>. Existing items update, new ones are added.</p>
+  <label><?= te('csv.file') ?><input type="file" name="csv" accept=".csv,text/csv" required></label>
+  <button class="btn primary" type="submit"><?= te('csv.import_btn') ?></button>
+  <p class="note" style="margin-top:12px"><?= strtr(te('csv.match'), ['{sku}' => '<code>sku</code>']) ?></p>
+  <p class="note"><?= strtr(te('csv.cols'), ['{cols}' => '<code>' . e(implode(', ', $COLS)) . '</code>']) ?></p>
+  <p class="note"><?= te('csv.cols_en') ?></p>
 </form>
 <?php footer_html('items');

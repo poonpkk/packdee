@@ -52,29 +52,29 @@ $firstDay = (string)(db()->query("SELECT DATE(MIN(created_at)) FROM movements")-
 $presets = [
     // Single days first: the everyday question is "how did today go", and after a
     // late session, "how did yesterday go" — both are one tap now.
-    'today'     => ['Today',     date('Y-m-d'),                     date('Y-m-d')],
-    'yesterday' => ['Yesterday', date('Y-m-d', strtotime('-1 day')), date('Y-m-d', strtotime('-1 day'))],
-    '7d'    => ['Last 7 days',    date('Y-m-d', strtotime('-6 day')),  date('Y-m-d')],
-    '30d'   => ['Last 30 days',   date('Y-m-d', strtotime('-29 day')), date('Y-m-d')],
-    '90d'   => ['Last 90 days',   date('Y-m-d', strtotime('-89 day')), date('Y-m-d')],
-    '6m'    => ['Last 6 months',  months_ago(6),                       date('Y-m-d')],
-    '12m'   => ['Last 12 months', months_ago(12),                      date('Y-m-d')],
-    // 4th field: how the Packed heading says it. "Packed ytd" reads like a typo.
-    'ytd'   => ['This year',      date('Y-01-01'),                     date('Y-m-d'), 'this year'],
-    'all'   => ['All time',       $firstDay,                           date('Y-m-d')],
+    'today'     => [t('analytics.p.today'),     date('Y-m-d'),                     date('Y-m-d'), t('analytics.pw.today')],
+    'yesterday' => [t('analytics.p.yesterday'), date('Y-m-d', strtotime('-1 day')), date('Y-m-d', strtotime('-1 day')), t('analytics.pw.yesterday')],
+    '7d'    => [t('analytics.p.7d'),    date('Y-m-d', strtotime('-6 day')),  date('Y-m-d'), t('analytics.pw.7d')],
+    '30d'   => [t('analytics.p.30d'),   date('Y-m-d', strtotime('-29 day')), date('Y-m-d'), t('analytics.pw.30d')],
+    '90d'   => [t('analytics.p.90d'),   date('Y-m-d', strtotime('-89 day')), date('Y-m-d'), t('analytics.pw.90d')],
+    '6m'    => [t('analytics.p.6m'),  months_ago(6),                       date('Y-m-d'), t('analytics.pw.6m')],
+    '12m'   => [t('analytics.p.12m'), months_ago(12),                      date('Y-m-d'), t('analytics.pw.12m')],
+    // 4th field: how the Packed heading says it.
+    'ytd'   => [t('analytics.p.ytd'),      date('Y-01-01'),                     date('Y-m-d'), t('analytics.pw.ytd')],
+    'all'   => [t('analytics.p.all'),       $firstDay,                           date('Y-m-d'), t('analytics.pw.all')],
 ];
 
 /** Whichever preset is selected, so the packed panel can name its own window. */
 $activePreset = null;
 $activeWord   = null;
-foreach ($presets as $p) {
-    if ($from === $p[1] && $to === $p[2]) { $activePreset = $p[0]; $activeWord = $p[3] ?? null; break; }
+foreach ($presets as $pk => $p) {
+    if ($from === $p[1] && $to === $p[2]) { $activePreset = $pk; $activeWord = $p[3]; break; }
 }
 // "Packed today" / "Packed last 7 days" / "Packed 31 Jul – 29 Aug".
 $rangeWord = $activePreset !== null
-    ? ($activeWord ?? strtolower($activePreset))
-    : ($from === $to ? date('j M', strtotime($from))
-                     : date('j M', strtotime($from)) . ' – ' . date('j M', strtotime($to)));
+    ? $activeWord
+    : ($from === $to ? tdate('j M', strtotime($from))
+                     : tdate('j M', strtotime($from)) . ' – ' . tdate('j M', strtotime($to)));
 
 
 /**
@@ -154,9 +154,9 @@ $sql  = "SELECT COALESCE(SUM(-m.delta), 0) FROM movements m
 $st = db()->prepare($sql); $st->execute($args);
 $unlabelledUnits = (int)$st->fetchColumn();
 
-header_html('Analytics', 'analytics', base_url('menu.php'));
+header_html(t('analytics.title'), 'analytics', base_url('menu.php'), ['i18n' => ['js.analytics.']]);
 ?>
-<div class="bar"><h1>Analytics</h1></div>
+<div class="bar"><h1><?= te('analytics.title') ?></h1></div>
 
 <div class="chips">
   <?php // Plain links, not submit buttons — a preset replaces the dates rather than
@@ -175,25 +175,25 @@ header_html('Analytics', 'analytics', base_url('menu.php'));
     <span><?= icon('arrow') ?></span>
     <input type="date" name="to" value="<?= e($to) ?>" max="<?= e(date('Y-m-d')) ?>">
     <select name="src">
-      <option value="">All sources</option>
+      <option value=""><?= te('analytics.all_sources') ?></option>
       <?php foreach ($sources as $s): ?>
         <option value="<?= e($s['label']) ?>" <?= $src === $s['label'] ? 'selected' : '' ?>><?= e($s['label']) ?></option>
       <?php endforeach; ?>
     </select>
-    <button class="btn ghost tiny" type="submit">Apply</button>
+    <button class="btn ghost tiny" type="submit"><?= te('analytics.apply') ?></button>
   </div>
 </form>
 
 <?php /* Below the range controls on purpose: it is driven by them, and a panel that
          renames itself sitting above the thing that renames it reads as unrelated. */ ?>
 <section id="packed" class="an-today">
-  <div class="section-h"><h2>Packed <?= e($rangeWord) ?></h2>
-    <span class="note"><?= (int)$packedParcels ?> parcel<?= $packedParcels === 1 ? '' : 's' ?> ·
-      <?= (int)$packedOut ?> unit<?= $packedOut === 1 ? '' : 's' ?></span></div>
+  <div class="section-h"><h2><?= te('analytics.packed', ['range' => $rangeWord]) ?></h2>
+    <span class="note"><?= te('analytics.parcels', ['n' => (int)$packedParcels]) ?> ·
+      <?= te('analytics.units', ['n' => (int)$packedOut]) ?></span></div>
   <?php if (!$packedRows): ?>
-    <p class="hint"><?= $activePreset === 'Today'
-        ? 'Nothing packed yet.'
-        : 'Nothing packed.' ?></p>
+    <p class="hint"><?= $activePreset === 'today'
+        ? te('analytics.none_yet')
+        : te('analytics.none') ?></p>
   <?php else: ?>
     <?php /* No per-item parcel column. It counted the labels an item appears on, so a
              box holding two items landed in two rows and the column read 14 + 4 + 2 = 20
@@ -216,7 +216,7 @@ header_html('Analytics', 'analytics', base_url('menu.php'));
              per-item parcel column came out. Label-less picks keep their line: those
              units genuinely belong to no parcel, and that is worth knowing. */ ?>
     <?php if ($unlabelledUnits > 0): ?>
-      <p class="hint"><?= (int)$unlabelledUnits ?> unit<?= $unlabelledUnits === 1 ? '' : 's' ?> packed without a label.</p>
+      <p class="hint"><?= te('analytics.unlabelled', ['n' => (int)$unlabelledUnits]) ?></p>
     <?php endif; ?>
   <?php endif; ?>
 </section>
@@ -224,7 +224,7 @@ header_html('Analytics', 'analytics', base_url('menu.php'));
 <div id="dash"
      data-api="<?= e(base_url('api/analytics.php')) ?>"
      data-from="<?= e($from) ?>" data-to="<?= e($to) ?>" data-src="<?= e($src) ?>">
-  <p class="hint" id="dashLoading">Loading…</p>
+  <p class="hint" id="dashLoading"><?= te('common.loading') ?></p>
 
   <div class="summary" id="kpis" hidden></div>
 
@@ -233,39 +233,39 @@ header_html('Analytics', 'analytics', base_url('menu.php'));
            down the Movers table. Horizontal bars, because an item name is a
            left-to-right word and a rank is a length. Follows the date chips and the
            channel filter like everything else on the page. */ ?>
-  <div class="section-h"><h2>Best sellers</h2><span class="note" id="bestNote"></span></div>
+  <div class="section-h"><h2><?= te('analytics.best') ?></h2><span class="note" id="bestNote"></span></div>
   <div class="chartbox"><canvas id="chBest" height="240"></canvas></div>
 
-  <div class="section-h"><h2>Units per day</h2><span class="note" id="dailyNote"></span></div>
+  <div class="section-h"><h2><?= te('analytics.daily') ?></h2><span class="note" id="dailyNote"></span></div>
   <div class="chartbox"><canvas id="chDaily" height="220"></canvas></div>
 
-  <div class="section-h"><h2>Sales by day</h2><span class="note">units</span></div>
+  <div class="section-h"><h2><?= te('analytics.heat') ?></h2><span class="note"><?= te('analytics.units_word') ?></span></div>
   <div id="heatmap" class="scrollx"></div>
 
-  <div class="section-h"><h2>Running low</h2><span class="note" id="stockNote"></span></div>
+  <div class="section-h"><h2><?= te('analytics.low') ?></h2><span class="note" id="stockNote"></span></div>
   <div id="stockRisk"></div>
 
   <?php /* Share of units for whatever range is selected above — Today and Yesterday
            included, which is what makes it answer "what did we mostly pack today". */ ?>
-  <div class="section-h"><h2>Share of units</h2><span class="note" id="shareNote"></span></div>
+  <div class="section-h"><h2><?= te('analytics.share') ?></h2><span class="note" id="shareNote"></span></div>
   <div class="chartbox"><canvas id="chShare" height="240"></canvas></div>
 
-  <div class="section-h"><h2>Trending</h2><span class="note">vs previous period</span></div>
+  <div class="section-h"><h2><?= te('analytics.trend') ?></h2><span class="note"><?= te('analytics.trend_note') ?></span></div>
   <div id="velocity"></div>
 
-  <div class="section-h"><h2>Packed together</h2><span class="note">same parcel</span></div>
+  <div class="section-h"><h2><?= te('analytics.pairs') ?></h2><span class="note"><?= te('analytics.pairs_note') ?></span></div>
   <div id="pairs"></div>
 
-  <div class="section-h"><h2>Order size</h2><span class="note">units per order</span></div>
+  <div class="section-h"><h2><?= te('analytics.basket') ?></h2><span class="note"><?= te('analytics.basket_note') ?></span></div>
   <div class="chartbox"><canvas id="chBaskets" height="180"></canvas></div>
 
-  <div class="section-h"><h2>Packing times</h2><span class="note">orders packed</span></div>
+  <div class="section-h"><h2><?= te('analytics.rhythm') ?></h2><span class="note"><?= te('analytics.rhythm_note') ?></span></div>
   <div id="rhythm" class="scrollx"></div>
 
-  <div class="section-h"><h2>Sources &amp; cancellations</h2><span class="note" id="cancelNote"></span></div>
+  <div class="section-h"><h2><?= te('analytics.health') ?></h2><span class="note" id="cancelNote"></span></div>
   <div id="health"></div>
 
-  <div class="section-h"><h2>Out vs in</h2><span class="note">per week</span></div>
+  <div class="section-h"><h2><?= te('analytics.flow') ?></h2><span class="note"><?= te('analytics.flow_note') ?></span></div>
   <div class="chartbox"><canvas id="chFlow" height="180"></canvas></div>
 
   <p class="note an-foot" id="foot"></p>

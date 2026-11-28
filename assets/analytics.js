@@ -3,7 +3,9 @@
   if (!dash) return;
 
   var esc = QP.esc;                        // shared helper (assets/app.js)
-  var WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function T(k, v) { return QP.t('js.analytics.' + k, v); }
+  // Monday first; date.dow.* is Sunday = 0.
+  var WD = [1, 2, 3, 4, 5, 6, 0].map(function (i) { return QP.t('date.dow.' + i); });
   // PackDee palette: graphite for data, stamp red only for what needs attention.
   var ACCENT = '#1F2228', MUTED = '#6B7079', LINE = '#E6E5E0', STAMP = '#D42A2F';
 
@@ -20,6 +22,8 @@
   function el(id) { return document.getElementById(id); }
   function fmt(n) { return Number(n || 0).toLocaleString(); }
   function pct(n) { return (n > 0 ? '+' : '') + n + '%'; }
+  // "12 units" with the number formatted; plural picked from the raw count.
+  function units(n) { return T('units', { n: +n }).replace(String(+n), fmt(n)); }
   function dayLabel(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7); }
 
   /** A tiny table builder — most of this dashboard is tables, not charts.
@@ -27,7 +31,7 @@
       never make the whole page scroll sideways. */
   function table(cols, rows, opts) {
     opts = opts || {};
-    if (!rows.length) return '<p class="hint">' + esc(opts.empty || 'Nothing here.') + '</p>';
+    if (!rows.length) return '<p class="hint">' + esc(opts.empty || T('nothing_here')) + '</p>';
     var h = '<div class="scrollx"><table class="an-table"><thead><tr>';
     cols.forEach(function (c) { h += '<th' + (c.num ? ' class="num"' : '') + '>' + esc(c.label) + '</th>'; });
     h += '</tr></thead><tbody>';
@@ -51,15 +55,17 @@
     function delta(now, was) {
       if (!was) return '';
       var pc = Math.round((now - was) / was * 100);
-      if (!isFinite(pc) || pc === 0) return '<span class="an-flat">no change</span>';
+      if (!isFinite(pc) || pc === 0) return '<span class="an-flat">' + esc(T('no_change')) + '</span>';
       return '<span class="an-' + (pc > 0 ? 'up' : 'down') + '">' + pct(pc) + '</span>';
     }
-    var busiest = t.busiest === null ? '—' : WD[t.busiest];
+    // Thai short weekdays (ส.) are too terse for a headline number: use the full name.
+    var busiest = t.busiest === null ? '—' : (QP.lang === 'th'
+      ? QP.t('date.dowl.' + [1, 2, 3, 4, 5, 6, 0][t.busiest]).replace(/^วัน/, '') : WD[t.busiest]);
     var cards = [
-      { ic: QP.icon('pack'), big: fmt(t.units), small: 'Units packed ' + delta(t.units, p.units) },
-      { ic: QP.icon('orders'), big: fmt(t.orders), small: 'Orders ' + delta(t.orders, p.orders) },
-      { ic: QP.icon('chart'), big: t.basket ? t.basket : '—', small: 'Avg per order' },
-      { ic: QP.icon('clock'), big: busiest, small: 'Busiest day' }
+      { ic: QP.icon('pack'), big: fmt(t.units), small: esc(T('k_units')) + ' ' + delta(t.units, p.units) },
+      { ic: QP.icon('orders'), big: fmt(t.orders), small: esc(T('k_orders')) + ' ' + delta(t.orders, p.orders) },
+      { ic: QP.icon('chart'), big: t.basket ? t.basket : '—', small: esc(T('k_avg')) },
+      { ic: QP.icon('clock'), big: esc(busiest), small: esc(T('k_busy')) }
     ];
     el('kpis').innerHTML = cards.map(function (c) {
       return '<div class="scard"><div class="ic">' + c.ic + '</div><b>' + c.big + '</b>'
@@ -83,7 +89,7 @@
     var rows = (d.velocity || []).filter(function (r) { return +r.units > 0; });
     var box = el('chBest').closest('.chartbox');
     if (!rows.length) {
-      box.innerHTML = '<p class="hint">Nothing in this range.</p>';
+      box.innerHTML = '<p class="hint">' + esc(T('nothing')) + '</p>';
       el('bestNote').textContent = '';
       return;
     }
@@ -100,7 +106,7 @@
       data: {
         labels: top.map(function (r) { return r.name; }),
         datasets: [{
-          label: 'Units', data: top.map(function (r) { return +r.units; }),
+          label: T('units_lbl'), data: top.map(function (r) { return +r.units; }),
           backgroundColor: ACCENT, borderWidth: 0, borderRadius: 3
         }]
       },
@@ -116,7 +122,7 @@
             callbacks: {
               label: function (c) {
                 var p = total > 0 ? Math.round(c.parsed.x / total * 100) : 0;
-                return fmt(c.parsed.x) + ' units · ' + p + '%';
+                return units(c.parsed.x) + ' · ' + p + '%';
               }
             }
           }
@@ -125,8 +131,8 @@
     });
 
     var lead = rows[0];
-    el('bestNote').textContent = lead.name + ' leads · ' + fmt(lead.units) + ' units'
-      + (rows.length > TOP ? ' · top ' + TOP + ' of ' + rows.length : '');
+    el('bestNote').textContent = T('best_note', { name: lead.name, units: units(lead.units) })
+      + (rows.length > TOP ? ' · ' + T('top_of', { top: TOP, n: rows.length }) : '');
   }
 
   function dailyChart(d) {
@@ -142,14 +148,14 @@
       };
     });
     if (!srcs.length) {
-      datasets = [{ label: 'Units', stack: 'u', backgroundColor: ACCENT, borderWidth: 0,
+      datasets = [{ label: T('units_lbl'), stack: 'u', backgroundColor: ACCENT, borderWidth: 0,
                     data: days.map(function (r) { return r.units; }) }];
     }
     // Spike days get a marker — they nearly always have a cause worth remembering.
     var spikes = days.map(function (r) { return r.spike ? r.units : null; });
     if (spikes.some(function (v) { return v !== null; })) {
       datasets.push({
-        type: 'line', label: 'Campaign spike', data: spikes,
+        type: 'line', label: T('spike'), data: spikes,
         showLine: false, pointStyle: 'triangle', pointRadius: 6,
         pointBackgroundColor: STAMP, borderColor: STAMP
       });
@@ -169,7 +175,7 @@
             callbacks: {
               afterBody: function (items) {
                 var r = days[items[0].dataIndex];
-                return r.orders ? r.orders + ' order' + (r.orders === 1 ? '' : 's') : '';
+                return r.orders ? T('orders', { n: r.orders }) : '';
               }
             }
           }
@@ -177,18 +183,18 @@
       }
     });
     var total = days.reduce(function (a, r) { return a + r.units; }, 0);
-    el('dailyNote').textContent = fmt(total) + ' units over ' + days.length + ' days';
+    el('dailyNote').textContent = T('daily_note', { units: units(total), n: days.length });
   }
 
   function heatmap(d) {
     var rows = d.heatmap;
-    if (!rows.length) { el('heatmap').innerHTML = '<p class="hint">Nothing in this range.</p>'; return; }
+    if (!rows.length) { el('heatmap').innerHTML = '<p class="hint">' + esc(T('nothing')) + '</p>'; return; }
     var max = 0;
     rows.forEach(function (r) { r.cells.forEach(function (c) { if (c > max) max = c; }); });
 
-    var h = '<table class="an-table heat"><thead><tr><th>Item</th>';
-    WD.forEach(function (w) { h += '<th class="num">' + w + '</th>'; });
-    h += '<th class="num">Total</th></tr></thead><tbody>';
+    var h = '<table class="an-table heat"><thead><tr><th>' + esc(T('item')) + '</th>';
+    WD.forEach(function (w) { h += '<th class="num">' + esc(w) + '</th>'; });
+    h += '<th class="num">' + esc(T('total')) + '</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       h += '<tr><td class="nm">' + esc(r.name) + '</td>';
       r.cells.forEach(function (c) {
@@ -204,31 +210,31 @@
 
   function stockRisk(d) {
     var s = d.stock;
-    el('stockNote').textContent = 'Last ' + s.window + ' days';
+    el('stockNote').textContent = T('last_days', { n: s.window });
 
     var rows = s.risk.slice(0, 12).map(function (r) {
       r._cls = (r.days_left !== null && r.days_left < 14) || r.low ? 'warn' : '';
       return r;
     });
     var html = table([
-      { label: 'Item',        get: function (r) { return '<span class="nm">' + esc(r.name) + '</span>'; } },
-      { label: 'In stock',    num: true, get: function (r) { return fmt(r.qty); } },
-      { label: 'Per day',     num: true, get: function (r) { return r.per_day; } },
-      { label: 'Days left',   num: true, get: function (r) {
+      { label: T('item'),        get: function (r) { return '<span class="nm">' + esc(r.name) + '</span>'; } },
+      { label: T('in_stock'),    num: true, get: function (r) { return fmt(r.qty); } },
+      { label: T('per_day'),     num: true, get: function (r) { return r.per_day; } },
+      { label: T('days_left'),   num: true, get: function (r) {
           return r.days_left === null ? '—'
                : '<b class="' + (r.days_left < 14 ? 'low' : '') + '">' + r.days_left + '</b>'; } },
-      { label: 'Next 7 days', num: true, get: function (r) { return fmt(r.week_need); } }
-    ], rows, { empty: 'Not enough sales to forecast.' });
+      { label: T('next7'), num: true, get: function (r) { return fmt(r.week_need); } }
+    ], rows, { empty: T('no_forecast') });
 
     // The actionable bit: what to carry to the packing bay for the coming week.
     var need = s.risk.filter(function (r) { return r.week_need > 0; });
     if (need.length) {
-      html += '<div class="an-action"><b>Refill for next 7 days</b><span>'
+      html += '<div class="an-action"><b>' + esc(T('refill7')) + '</b><span>'
             + need.map(function (r) { return esc(r.name) + ' × ' + r.week_need; }).join(' · ')
             + '</span></div>';
     }
     if (s.dead.length) {
-      html += '<div class="an-dead"><b>' + s.dead.length + ' with no sales in ' + s.window + ' days:</b> '
+      html += '<div class="an-dead"><b>' + esc(T('dead', { n: s.dead.length, days: s.window })) + '</b> '
             + s.dead.map(function (r) { return esc(r.name); }).join(' · ') + '</div>';
     }
     el('stockRisk').innerHTML = html;
@@ -247,7 +253,7 @@
     var rows = (d.velocity || []).filter(function (r) { return +r.units > 0; });
     var box = el('chShare').closest('.chartbox');
     if (!rows.length) {
-      box.innerHTML = '<p class="hint">Nothing in this range.</p>';
+      box.innerHTML = '<p class="hint">' + esc(T('nothing')) + '</p>';
       el('shareNote').textContent = '';
       return;
     }
@@ -257,7 +263,7 @@
     var labels = top.map(function (r) { return r.name; });
     var data   = top.map(function (r) { return +r.units; });
     if (rest.length) {
-      labels.push('Other · ' + rest.length);
+      labels.push(T('other', { n: rest.length }));
       data.push(rest.reduce(function (a, r) { return a + (+r.units); }, 0));
     }
 
@@ -275,47 +281,47 @@
           legend: { position: 'bottom' },
           tooltip: { callbacks: { label: function (c) {
             var p = total > 0 ? Math.round(c.parsed / total * 100) : 0;
-            return c.label + ': ' + fmt(c.parsed) + ' units · ' + p + '%';
+            return c.label + ': ' + units(c.parsed) + ' · ' + p + '%';
           } } }
         }
       }
     });
 
     var lead = rows[0];
-    el('shareNote').textContent = fmt(total) + ' units · ' + lead.name + ' leads on '
-      + Math.round(lead.units / total * 100) + '%';
+    el('shareNote').textContent = T('share_note', { units: units(total), name: lead.name,
+      p: Math.round(lead.units / total * 100) });
   }
 
   function velocity(d) {
     el('velocity').innerHTML = table([
-      { label: 'Item',  get: function (r) { return '<span class="nm">' + esc(r.name) + '</span>'; } },
-      { label: 'Units', num: true, get: function (r) { return fmt(r.units); } },
-      { label: 'Before', num: true, get: function (r) { return fmt(r.prev); } },
-      { label: 'Change', num: true, get: function (r) {
-          if (r.delta_pct === null) return '<span class="an-up">new</span>';
+      { label: T('item'),  get: function (r) { return '<span class="nm">' + esc(r.name) + '</span>'; } },
+      { label: T('units_lbl'), num: true, get: function (r) { return fmt(r.units); } },
+      { label: T('before'), num: true, get: function (r) { return fmt(r.prev); } },
+      { label: T('change'), num: true, get: function (r) {
+          if (r.delta_pct === null) return '<span class="an-up">' + esc(T('new')) + '</span>';
           if (r.delta_pct === 0) return '<span class="an-flat">–</span>';
           return '<span class="an-' + (r.delta_pct > 0 ? 'up' : 'down') + '">' + pct(r.delta_pct) + '</span>'; } }
-    ], d.velocity.slice(0, 12), { empty: 'Nothing in this range.' });
+    ], d.velocity.slice(0, 12), { empty: T('nothing') });
   }
 
   function pairs(d) {
     el('pairs').innerHTML = table([
-      { label: 'These two', get: function (r) {
+      { label: T('two'), get: function (r) {
           return '<span class="nm">' + esc(r.a) + '</span> <span class="an-plus">+</span> '
                + '<span class="nm">' + esc(r.b) + '</span>'; } },
-      { label: 'Parcels', num: true, get: function (r) { return r.together; } },
-      { label: 'Share',  num: true, get: function (r) { return r.share + '%'; } }
-    ], d.pairs, { empty: 'No mixed parcels yet.' });
+      { label: T('parcels'), num: true, get: function (r) { return r.together; } },
+      { label: T('share_col'),  num: true, get: function (r) { return r.share + '%'; } }
+    ], d.pairs, { empty: T('no_pairs') });
   }
 
   function baskets(d) {
     var rows = d.baskets;
-    if (!rows.length) { el('chBaskets').closest('.chartbox').innerHTML = '<p class="hint">Nothing in this range.</p>'; return; }
+    if (!rows.length) { el('chBaskets').closest('.chartbox').innerHTML = '<p class="hint">' + esc(T('nothing')) + '</p>'; return; }
     new Chart(el('chBaskets'), {
       type: 'bar',
       data: {
-        labels: rows.map(function (r) { return r.units + (r.units == 1 ? ' unit' : ' units'); }),
-        datasets: [{ label: 'Orders', data: rows.map(function (r) { return +r.n; }),
+        labels: rows.map(function (r) { return T('units', { n: r.units }); }),
+        datasets: [{ label: T('orders_col'), data: rows.map(function (r) { return +r.n; }),
                      backgroundColor: ACCENT, borderWidth: 0 }]
       },
       options: {
@@ -331,7 +337,7 @@
     Object.keys(grid).forEach(function (w) {
       Object.keys(grid[w]).forEach(function (h) { any = true; if (grid[w][h] > max) max = grid[w][h]; });
     });
-    if (!any) { el('rhythm').innerHTML = '<p class="hint">Nothing in this range.</p>'; return; }
+    if (!any) { el('rhythm').innerHTML = '<p class="hint">' + esc(T('nothing')) + '</p>'; return; }
 
     // Only the hours a small shop actually works — 24 columns is unreadable on a phone.
     var hours = []; for (var h = 8; h <= 23; h++) hours.push(h);
@@ -339,7 +345,7 @@
     hours.forEach(function (h) { out += '<th class="num">' + h + '</th>'; });
     out += '</tr></thead><tbody>';
     for (var w = 0; w < 7; w++) {
-      out += '<tr><td class="nm">' + WD[w] + '</td>';
+      out += '<tr><td class="nm">' + esc(WD[w]) + '</td>';
       hours.forEach(function (hh) {
         var v = (grid[w] && grid[w][hh]) || 0;
         var a = max ? v / max : 0;
@@ -354,26 +360,26 @@
   function health(d) {
     var h = d.health;
     el('cancelNote').textContent = h.total
-      ? h.cancelled + ' of ' + h.total + ' cancelled · ' + h.rate + '%'
+      ? T('cancel_note', { c: h.cancelled, n: h.total, p: h.rate })
       : '';
     el('health').innerHTML = table([
-      { label: 'Source',    get: function (r) { return '<span class="nm">' + esc(r.source) + '</span>'; } },
-      { label: 'Orders',    num: true, get: function (r) { return fmt(r.total); } },
-      { label: 'Cancelled', num: true, get: function (r) {
+      { label: T('source'),    get: function (r) { return '<span class="nm">' + esc(r.source) + '</span>'; } },
+      { label: T('orders_col'),    num: true, get: function (r) { return fmt(r.total); } },
+      { label: T('cancelled'), num: true, get: function (r) {
           return r.cancelled ? '<b class="low">' + r.cancelled + '</b>' : '0'; } }
-    ], h.by_source, { empty: 'Nothing in this range.' });
+    ], h.by_source, { empty: T('nothing') });
   }
 
   function flow(d) {
     var rows = d.flow;
-    if (!rows.length) { el('chFlow').closest('.chartbox').innerHTML = '<p class="hint">Nothing in this range.</p>'; return; }
+    if (!rows.length) { el('chFlow').closest('.chartbox').innerHTML = '<p class="hint">' + esc(T('nothing')) + '</p>'; return; }
     new Chart(el('chFlow'), {
       type: 'bar',
       data: {
         labels: rows.map(function (r) { return dayLabel(r.wk_start); }),
         datasets: [
-          { label: 'Packed',    data: rows.map(function (r) { return +r.picked; }),    backgroundColor: ACCENT,     borderWidth: 0 },
-          { label: 'Restocked', data: rows.map(function (r) { return +r.restocked; }), backgroundColor: '#B9BCC2', borderWidth: 0 }
+          { label: T('packed'),    data: rows.map(function (r) { return +r.picked; }),    backgroundColor: ACCENT,     borderWidth: 0 },
+          { label: T('restocked'), data: rows.map(function (r) { return +r.restocked; }), backgroundColor: '#B9BCC2', borderWidth: 0 }
         ]
       },
       options: {
@@ -389,13 +395,12 @@
     .then(function (r) { return r.json(); })
     .then(function (d) {
       el('dashLoading').hidden = true;
-      if (!d.ok) { el('dashLoading').hidden = false; el('dashLoading').textContent = d.error || 'Couldn’t load. Check your connection.'; return; }
+      if (!d.ok) { el('dashLoading').hidden = false; el('dashLoading').textContent = d.error || T('err'); return; }
       kpis(d); best(d); dailyChart(d); heatmap(d); stockRisk(d); share(d); velocity(d);
       pairs(d); baskets(d); rhythm(d); health(d); flow(d);
-      el('foot').textContent = 'Data to ' + d.generated
-        + ' · vs ' + d.range.prev_from + ' → ' + d.range.prev_to;
+      el('foot').textContent = T('foot', { gen: d.generated, from: d.range.prev_from, to: d.range.prev_to });
     })
     .catch(function () {
-      el('dashLoading').textContent = 'Couldn’t load. Check your connection.';
+      el('dashLoading').textContent = T('err');
     });
 })();

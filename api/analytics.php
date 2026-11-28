@@ -29,5 +29,5 @@ try {
     json_out(['ok' => true] + an_dashboard($from, $to, $src ?: null));
 } catch (Throwable $e) {
     error_log('analytics: ' . $e->getMessage());
-    json_out(['ok' => false, 'error' => 'Couldn’t load. Try again.'], 500);
+    json_out(['ok' => false, 'error' => t('api.analytics.err')], 500);
 }

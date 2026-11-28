@@ -14,7 +14,7 @@ if ($editId) {
 
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!check_csrf($_POST['csrf'] ?? null)) { $err = 'Session expired. Reload.'; }
+    if (!check_csrf($_POST['csrf'] ?? null)) { $err = t('item.err_expired'); }
     else {
         $action = $_POST['action'] ?? 'save';
         $id = (int)($_POST['id'] ?? 0);
@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $makeDefault = isset($_POST['is_default']) ? 1 : 0;
         $iconPath = $row['icon_path'] ?? null;
 
-        if ($label === '') { $err = 'Enter a label.'; }
+        if ($label === '') { $err = t('sources.err_label'); }
         else {
             try {
                 if (!empty($_FILES['icon']['name'])) {
@@ -73,9 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $sources = db()->query('SELECT * FROM pick_sources ORDER BY sort_order, id')->fetchAll();
 
-header_html($editId ? 'Edit source' : 'Order sources', 'settings', base_url('admin/settings.php'));
+header_html($editId ? t('sources.edit') : t('sources.title'), 'settings', base_url('admin/settings.php'));
 ?>
-<div class="bar"><h1>Order sources</h1></div>
+<div class="bar"><h1><?= te('sources.title') ?></h1></div>
 
 <div class="list" style="margin-bottom:18px">
   <?php foreach ($sources as $s): ?>
@@ -85,10 +85,10 @@ header_html($editId ? 'Edit source' : 'Order sources', 'settings', base_url('adm
       </span>
       <span class="meta">
         <div class="nm"><?= e($s['label']) ?>
-          <?php if ($s['is_default']): ?><span class="tag">Default</span><?php endif; ?>
-          <?php if ($s['prompt_note']): ?><span class="tag admin">Note required</span><?php endif; ?>
-          <?php if (!empty($s['require_tracking'])): ?><span class="tag admin">Label required</span><?php endif; ?></div>
-        <span class="sub"><?= e($s['color']) ?><?= $s['active'] ? '' : ' · inactive' ?></span>
+          <?php if ($s['is_default']): ?><span class="tag"><?= te('sources.default') ?></span><?php endif; ?>
+          <?php if ($s['prompt_note']): ?><span class="tag admin"><?= te('sources.note_req') ?></span><?php endif; ?>
+          <?php if (!empty($s['require_tracking'])): ?><span class="tag admin"><?= te('sources.label_req') ?></span><?php endif; ?></div>
+        <span class="sub"><?= e($s['color']) ?><?= $s['active'] ? '' : ' · ' . te('users.inactive') ?></span>
       </span>
       <span class="actions" style="display:flex;gap:10px;align-items:center">
         <?php if (!$s['is_default']): ?>
@@ -96,39 +96,39 @@ header_html($editId ? 'Edit source' : 'Order sources', 'settings', base_url('adm
             <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="action" value="default">
             <input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
-            <button class="btn ghost" style="padding:6px 10px;font-size:13px">Make default</button>
+            <button class="btn ghost" style="padding:6px 10px;font-size:13px"><?= te('sources.make_default') ?></button>
           </form>
         <?php endif; ?>
-        <a href="<?= e(base_url('admin/sources.php?id='.$s['id'])) ?>">Edit</a>
+        <a href="<?= e(base_url('admin/sources.php?id='.$s['id'])) ?>"><?= te('common.edit') ?></a>
       </span>
     </div>
   <?php endforeach; ?>
 </div>
 
 <form class="card form" method="post" enctype="multipart/form-data">
-  <h1><?= $editId ? 'Edit source' : 'Add source' ?></h1>
+  <h1><?= $editId ? te('sources.edit') : te('sources.add') ?></h1>
   <?php if ($err): ?><p class="err"><?= e($err) ?></p><?php endif; ?>
   <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
   <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
 
   <div class="row">
-    <label>Label<input name="label" value="<?= e($row['label']) ?>" required></label>
-    <label>Colour<input name="color" value="<?= e($row['color']) ?>" placeholder="#4b5563"></label>
+    <label><?= te('sources.label') ?><input name="label" value="<?= e($row['label']) ?>" required></label>
+    <label><?= te('sources.colour') ?><input name="color" value="<?= e($row['color']) ?>" placeholder="#4b5563"></label>
   </div>
-  <label>Icon
+  <label><?= te('sources.icon') ?>
     <div class="photo-edit">
       <span class="photo-prev" style="background:<?= e($row['color']) ?><?= !empty($row['icon_path']) ? ';background-image:url('.e(base_url($row['icon_path'])).');background-size:30px;background-repeat:no-repeat;background-position:center' : '' ?>"><?= !empty($row['icon_path']) ? '' : '?' ?></span>
       <input type="file" name="icon" accept="image/*">
     </div>
   </label>
-  <label class="check"><input type="checkbox" name="prompt_note" <?= $row['prompt_note'] ? 'checked' : '' ?>> Require a note</label>
-  <label class="check"><input type="checkbox" name="require_tracking" <?= $row['require_tracking'] ? 'checked' : '' ?>> Require a shipping label</label>
-  <label class="check"><input type="checkbox" name="is_default" <?= $row['is_default'] ? 'checked' : '' ?>> Default source</label>
-  <label class="check"><input type="checkbox" name="active" <?= $row['active'] ? 'checked' : '' ?>> Show in Pack</label>
+  <label class="check"><input type="checkbox" name="prompt_note" <?= $row['prompt_note'] ? 'checked' : '' ?>> <?= te('sources.req_note') ?></label>
+  <label class="check"><input type="checkbox" name="require_tracking" <?= $row['require_tracking'] ? 'checked' : '' ?>> <?= te('sources.req_label') ?></label>
+  <label class="check"><input type="checkbox" name="is_default" <?= $row['is_default'] ? 'checked' : '' ?>> <?= te('sources.is_default') ?></label>
+  <label class="check"><input type="checkbox" name="active" <?= $row['active'] ? 'checked' : '' ?>> <?= te('sources.show') ?></label>
 
   <div class="row end">
-    <?php if ($editId): ?><a class="btn ghost" href="<?= e(base_url('admin/sources.php')) ?>">New source</a><?php endif; ?>
-    <button class="btn primary" type="submit">Save</button>
+    <?php if ($editId): ?><a class="btn ghost" href="<?= e(base_url('admin/sources.php')) ?>"><?= te('sources.new') ?></a><?php endif; ?>
+    <button class="btn primary" type="submit"><?= te('common.save') ?></button>
   </div>
 </form>
 
@@ -137,7 +137,7 @@ header_html($editId ? 'Edit source' : 'Order sources', 'settings', base_url('adm
   <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
   <input type="hidden" name="action" value="delete">
   <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-  <button class="btn danger" type="submit">Delete source</button>
+  <button class="btn danger" type="submit"><?= te('sources.delete') ?></button>
 </form>
 <?php endif; ?>
 <?php footer_html('sources');

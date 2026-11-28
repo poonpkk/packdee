@@ -43,9 +43,9 @@ $allLocs = ($isBatch && !$isShelf)
                    WHERE l.active = 1 AND i.active = 1 ORDER BY l.label')->fetchAll(PDO::FETCH_COLUMN)
     : [];
 ?><!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="<?= e(current_lang()) ?>"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Labels · <?= e(config()['app_name']) ?></title>
+<title><?= te('label.title') ?> · <?= e(config()['app_name']) ?></title>
 <link rel="icon" href="<?= e(base_url('favicon.ico')) ?>" sizes="any">
 <link rel="icon" href="<?= e(base_url('assets/favicon.svg')) ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= e(base_url('assets/icons/apple-touch-icon.png')) ?>">
@@ -77,21 +77,21 @@ $allLocs = ($isBatch && !$isShelf)
 </style>
 </head><body>
 <div class="toolbar">
-  <button class="btn primary" id="printBtn" onclick="window.print()">Print</button>
+  <button class="btn primary" id="printBtn" onclick="window.print()"><?= te('common.print') ?></button>
   <?php if ($isBatch): ?>
-    <label>Location
+    <label><?= te('label.location') ?>
       <select id="locFilter">
-        <option value="">All locations</option>
+        <option value=""><?= te('label.all_locs') ?></option>
         <?php foreach ($allLocs as $l): ?>
           <option value="<?= e($l) ?>" <?= $locFilter === $l ? 'selected' : '' ?>><?= e($l) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
   <?php endif; ?>
-  <button class="btn ghost" type="button" id="selAll">Select all</button>
-  <button class="btn ghost" type="button" id="selNone">Select none</button>
+  <button class="btn ghost" type="button" id="selAll"><?= te('label.sel_all') ?></button>
+  <button class="btn ghost" type="button" id="selNone"><?= te('label.sel_none') ?></button>
   <span class="count" id="count"></span>
-  <a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>">Back</a>
+  <a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>"><?= te('common.back') ?></a>
 </div>
 <div class="labels">
 <?php if ($isShelf): ?>
@@ -100,11 +100,11 @@ $allLocs = ($isBatch && !$isShelf)
       <span class="pick"></span>
       <div class="nm"><?= e($r['shelf']) ?></div>
       <div class="qc" data-code="<?= e($payload) ?>"></div>
-      <div class="rack">Shelf · <?= count($r['kids']) ?> levels</div>
+      <div class="rack"><?= te('label.shelf', ['n' => count($r['kids'])]) ?></div>
       <div class="sk"><?= e(implode(' · ', $r['kids'])) ?></div>
     </div>
   <?php endforeach; ?>
-  <?php if (!$rows): ?><p>No shelves yet.</p><?php endif; ?>
+  <?php if (!$rows): ?><p><?= te('label.no_shelves') ?></p><?php endif; ?>
 <?php else: ?>
   <?php foreach ($rows as $it): $payload = location_qr_payload($it['sku'], ['is_primary' => $it['is_primary'], 'id' => $it['loc_id']]); ?>
     <div class="label" data-loc="<?= e($it['loc_label']) ?>">
@@ -126,6 +126,8 @@ $allLocs = ($isBatch && !$isShelf)
         integrity="sha512-PEhlWBZBrQL7flpJPY8lXx8tIN7HWX912GzGhFTDqA3iWFrakVH3lVHomCoU9BhfKzgxfEk6EG2C3xej+9srOQ=="
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
+  <?php $cnt = explode('|', i18n_raw('label.count'), 2); ?>
+  var L =<?= json_encode(['qr_fail' => t('label.qr_fail'), 'one' => $cnt[0], 'many' => $cnt[1] ?? $cnt[0]], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   /** 150px SVG of `text` (error correction M), one path, horizontal runs merged. */
   function qrSvg(text){
     var q = QRCode.create(text, { errorCorrectionLevel: 'M' });
@@ -143,7 +145,7 @@ $allLocs = ($isBatch && !$isShelf)
       + '" shape-rendering="crispEdges" style="display:block"><path fill="#000" d="' + d + '"/></svg>';
   }
   document.querySelectorAll('.qc').forEach(function(el){
-    if (!window.QRCode || !QRCode.create) { el.textContent = 'QR didn’t load. Reload.'; return; }
+    if (!window.QRCode || !QRCode.create) { el.textContent = L.qr_fail; return; }
     el.innerHTML = qrSvg(el.dataset.code);
     el.title = el.dataset.code;
   });
@@ -153,7 +155,7 @@ $allLocs = ($isBatch && !$isShelf)
 
   function refresh(){
     var on = labels.filter(function(l){ return !l.classList.contains('off'); }).length;
-    countEl.textContent = 'Printing ' + on + ' of ' + labels.length + ' label' + (labels.length === 1 ? '' : 's');
+    countEl.textContent = (labels.length === 1 ? L.one : L.many).replace('{on}', on).replace('{n}', labels.length);
   }
   function setOn(el, on){
     el.classList.toggle('off', !on);
