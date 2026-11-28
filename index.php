@@ -47,8 +47,8 @@ header_html(t('nav.home'), 'home');
   <div class="hm-h"><b><?= te('home.racks') ?></b>
     <a class="btn sm" href="<?= e(base_url('refill.php')) ?>"><?= icon('move') ?> <?= te('home.refill') ?></a></div>
   <?php if (!$stock): // a new, empty shop: items come first, racks are set up after ?>
-    <p class="note" style="margin:0"><?= te('home.no_items') ?>
-      <?php if ($u['role'] === 'admin'): ?><a href="<?= e(base_url('admin/item_edit.php')) ?>"><?= te('home.add_one') ?></a><?php endif; ?></p>
+    <p class="note" style="margin:0 0 12px"><?= te('home.no_items') ?></p>
+    <?php if ($u['role'] === 'admin'): ?><a class="btn primary" href="<?= e(base_url('admin/item_edit.php')) ?>"><?= icon('plus') ?> <?= te('items.new') ?></a><?php endif; ?>
   <?php elseif (!$racks): ?>
     <p class="note" style="margin:0"><?= te('home.no_racks') ?>
       <?php if ($u['role'] === 'admin'): ?><a href="<?= e(base_url('admin/settings.php')) ?>"><?= te('home.set_racks') ?></a><?php endif; ?></p>

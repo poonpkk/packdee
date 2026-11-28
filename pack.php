@@ -89,6 +89,7 @@ header_html(t('pack.title'), 'pack', null, ['body_class' => 'pk-page', 'i18n' =>
 
     <?php if (!$items): ?>
       <p class="note"><?= te('pack.empty') ?></p>
+      <?php if (($u['role'] ?? '') === 'admin'): ?><a class="btn primary" href="<?= e(base_url('admin/item_edit.php')) ?>"><?= icon('plus') ?> <?= te('items.new') ?></a><?php endif; ?>
     <?php endif; ?>
   </div>
 </div>
