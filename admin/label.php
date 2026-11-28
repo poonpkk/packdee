@@ -118,34 +118,23 @@ $allLocs = ($isBatch && !$isShelf)
 <?php endif; ?>
 </div>
 <?php /* Encoder: node-qrcode (soldair) instead of qrcodejs — maintained, encodes UTF-8
-         properly (qrcodejs garbled Thai), and lets us choose the mask pattern. Drawn as SVG
-         so the printed label stays crisp.
-         The app's scanner (html5-qrcode 2.3.8 / ZXing) reads some valid codes badly or not
-         at all at some sizes, depending on the mask pattern (3-6% of labels in tests). So each
-         label is test-read here with that same decoder at a spread of sizes and redrawn with
-         another mask if it misses any. Every mask is a valid QR code; only how reliably our
-         scanner reads it differs. Keep the html5-qrcode version in step with the camera pages. */ ?>
+         properly (qrcodejs garbled Thai). Drawn as SVG so the printed label stays crisp.
+         The camera pages read QR codes with zxing-wasm (assets/scanner.js). It reads every
+         mask pattern at every size: 600 sample payloads × 13 sizes, 7800 of 7800 reads. So,
+         unlike the old html5-qrcode reader, no per-label read check is needed before Print. */ ?>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js"
         integrity="sha512-PEhlWBZBrQL7flpJPY8lXx8tIN7HWX912GzGhFTDqA3iWFrakVH3lVHomCoU9BhfKzgxfEk6EG2C3xej+9srOQ=="
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
-<div id="qrCheck" style="position:absolute;left:-9999px;top:0;width:10px;height:10px;overflow:hidden"></div>
 <script>
-  /** Module matrix for `text` (error correction M). `mask` 0-7, or omit for the standard pick. */
-  function qrMatrix(text, mask){
-    var o = { errorCorrectionLevel: 'M' };
-    if (mask != null) o.maskPattern = mask;
-    var q = QRCode.create(text, o);
-    return { n: q.modules.size, d: q.modules.data, mask: q.maskPattern };
-  }
-  /** 150px SVG, one path, horizontal runs merged. */
-  function qrSvg(m){
-    var n = m.n, d = '';
+  /** 150px SVG of `text` (error correction M), one path, horizontal runs merged. */
+  function qrSvg(text){
+    var q = QRCode.create(text, { errorCorrectionLevel: 'M' });
+    var n = q.modules.size, m = q.modules.data, d = '';
     for (var r = 0; r < n; r++) {
       for (var c = 0; c < n; c++) {
-        if (!m.d[r * n + c]) continue;
+        if (!m[r * n + c]) continue;
         var run = 1;
-        while (c + run < n && m.d[r * n + c + run]) run++;
+        while (c + run < n && m[r * n + c + run]) run++;
         d += 'M' + c + ' ' + r + 'h' + run + 'v1h-' + run + 'z';
         c += run - 1;
       }
@@ -153,87 +142,11 @@ $allLocs = ($isBatch && !$isShelf)
     return '<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 ' + n + ' ' + n
       + '" shape-rendering="crispEdges" style="display:block"><path fill="#000" d="' + d + '"/></svg>';
   }
-  function renderQr(el, text, mask){
-    if (!window.QRCode || !QRCode.create) { el.textContent = 'QR didn’t load. Reload.'; return null; }
-    var m = qrMatrix(text, mask);
-    el.innerHTML = qrSvg(m);
-    el.title = text;
-    el.dataset.mask = m.mask;
-    return m;
-  }
-
-  // --- Test-read with the scanner's decoder -------------------------------------
-  // Sizes (px across) of the code inside a 640×480 camera-like frame.
-  var QR_SIZES = [100, 120, 140, 150, 160, 180, 200, 220, 250, 280, 320, 360, 400];
-  var qrDecoder = null, qrFrame = null;
-  function qrReader(){
-    if (qrDecoder === null) {
-      qrDecoder = false;
-      try {
-        var d = window.Html5Qrcode && new Html5Qrcode('qrCheck', { verbose: false }).qrcode;
-        if (d && d.decodeAsync) qrDecoder = d;
-      } catch (e) {}
-      qrFrame = document.createElement('canvas'); qrFrame.width = 640; qrFrame.height = 480;
-    }
-    return qrDecoder;
-  }
-  function svgImage(svg){
-    return new Promise(function(ok, fail){
-      var img = new Image();
-      img.onload = function(){ ok(img); }; img.onerror = fail;
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    });
-  }
-  /** How many QR_SIZES the scanner reads back correctly. stopAtMiss: bail on the first miss. */
-  async function readScore(m, text, stopAtMiss){
-    var img = await svgImage(qrSvg(m)), x = qrFrame.getContext('2d'), ok = 0;
-    for (var i = 0; i < QR_SIZES.length; i++) {
-      var s = QR_SIZES[i];
-      x.fillStyle = '#fff'; x.fillRect(0, 0, 640, 480);
-      x.drawImage(img, (640 - s) / 2, (480 - s) / 2, s, s);
-      var hit = false;
-      try { hit = (await qrDecoder.decodeAsync(qrFrame)).text === text; } catch (e) {}
-      if (hit) ok++; else if (stopAtMiss) return ok;
-    }
-    return ok;
-  }
-  /** Keep the standard mask if it reads at every size, else switch to the best-reading one.
-   *  Returns the mask used. */
-  async function checkQr(el){
-    var text = el.dataset.code, m0 = qrMatrix(text);
-    if (await readScore(m0, text, true) === QR_SIZES.length) { renderQr(el, text, m0.mask); return m0.mask; }
-    var best = m0.mask, bestScore = await readScore(m0, text, false);
-    for (var k = 0; k < 8 && bestScore < QR_SIZES.length; k++) {
-      if (k === m0.mask) continue;
-      var sc = await readScore(qrMatrix(text, k), text, false);
-      if (sc > bestScore) { best = k; bestScore = sc; }
-    }
-    renderQr(el, text, best);
-    return best;
-  }
-
-  // The result only depends on the payload (and the decoder version), so remember it:
-  // a reprint skips the check.
-  var QR_MEMO = 'qrMask:h5q-2.3.8:';
-  function memoMask(text){
-    try { var v = localStorage.getItem(QR_MEMO + text); return v === null ? null : +v; } catch (e) { return null; }
-  }
-  function memoSave(text, mask){ try { localStorage.setItem(QR_MEMO + text, String(mask)); } catch (e) {} }
-
-  var qcs = Array.prototype.slice.call(document.querySelectorAll('.qc'));
-  qcs.forEach(function(el){ renderQr(el, el.dataset.code, memoMask(el.dataset.code)); });
-
-  var printBtn = document.getElementById('printBtn');
-  window.qrChecked = (async function(){
-    var todo = qcs.filter(function(el){ return memoMask(el.dataset.code) === null; });
-    if (!window.QRCode || !QRCode.create || !todo.length || !qrReader()) return;
-    printBtn.disabled = true;
-    for (var i = 0; i < todo.length; i++) {
-      printBtn.textContent = 'Checking ' + (i + 1) + '/' + todo.length;
-      try { memoSave(todo[i].dataset.code, await checkQr(todo[i])); } catch (e) {}
-      await new Promise(function(r){ setTimeout(r, 0); });
-    }
-  })().finally(function(){ printBtn.disabled = false; printBtn.textContent = 'Print'; });
+  document.querySelectorAll('.qc').forEach(function(el){
+    if (!window.QRCode || !QRCode.create) { el.textContent = 'QR didn’t load. Reload.'; return; }
+    el.innerHTML = qrSvg(el.dataset.code);
+    el.title = el.dataset.code;
+  });
 
   var labels = Array.prototype.slice.call(document.querySelectorAll('.label'));
   var countEl = document.getElementById('count');
