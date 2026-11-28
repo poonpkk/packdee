@@ -37,7 +37,7 @@ $log = [
     ]],
     ['1.0.0', '2026-11-14', [
         'en' => [
-            'First public release of PackDee, a free app by AI ดิวะ',
+            'First public release of PackDee, a free app by AI diwa',
             'Pack: tap the items going in the box, then scan the shipping label with the phone camera; stock comes off the packing rack and every parcel is logged',
             'Stock in several locations per item, with Refill racks to move it between shelves and Count to check sealed parcels before handover',
             'Check: scan a rack QR or a shipping label to see stock or an order, without changing anything',

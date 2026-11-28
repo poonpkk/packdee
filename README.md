@@ -1,10 +1,10 @@
-<p align="center"><img src="docs/logo.png" alt="PackDee by AI ดิวะ" width="460"></p>
+<p align="center"><img src="docs/logo.png" alt="PackDee by AI diwa" width="460"></p>
 
 # PackDee
 
 แอปแพ็กของฟรีสำหรับร้านออนไลน์ แพ็คสินค้าที่ใส่กล่อง สแกนใบปะหน้า ตัดสต็อก บันทึกประวัติ
 
-A free scan-to-pack stock app for small online shops, by AI ดิวะ. Plain PHP +
+A free scan-to-pack stock app for small online shops, by AI diwa. Plain PHP +
 MySQL, runs on XAMPP. The app is in **Thai by default**, with a switch to English.
 
 > **ให้ AI ช่วยติดตั้ง:** ส่งลิงก์ไฟล์ [AI-INSTALL.md](AI-INSTALL.md) ให้ ChatGPT / Claude / Gemini แล้วพิมพ์ว่า "ช่วยติดตั้งให้หน่อย" ·
@@ -186,7 +186,7 @@ To add the demo shop to an empty install later: `php tools/seed-demo.php`
 
 ## Credits
 
-PackDee by AI ดิวะ — @aidiwa, YouTube: [link]
+PackDee by AI diwa — @aidiwa, YouTube: [link]
 
 Third-party code and fonts:
 
