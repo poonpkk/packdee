@@ -270,7 +270,7 @@ return [
     'pack.help_aria' => 'Label won’t scan? Type the tracking number',
     'pack.help_title' => 'Label won’t scan?',
     'pack.in_box' => 'In box',
-    'pack.empty' => 'Nothing to pack. Add items in Inventory.',
+    'pack.empty' => 'Add items in Inventory.',
     'js.pack.err_pack_retry' => 'Couldn’t pack. Try again.',
     'js.pack.err_pack' => 'Couldn’t pack.',
     'js.pack.err_scanner_load' => 'Scanner didn’t load. Reload.',
