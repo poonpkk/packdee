@@ -560,6 +560,7 @@ return [
     'ord.err.short' => 'Not enough {name}: need {need}, have {have}.',
     'ord.reason.moved' => 'Moved',
     'ord.reason.initial' => 'Initial stock',
+    'ord.reason.csv_import' => 'CSV import',
     'ord.reason.new_stock' => 'New stock arrived',
     'ord.reason.customer_return' => 'Customer return',
     'ord.reason.loan_back' => 'Returned from loan',

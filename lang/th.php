@@ -560,6 +560,7 @@ return [
     'ord.err.short' => '{name} ไม่พอ ต้องใช้ {need} มี {have}',
     'ord.reason.moved' => 'ย้ายสต็อก',
     'ord.reason.initial' => 'สต็อกเริ่มต้น',
+    'ord.reason.csv_import' => 'นำเข้า CSV',
     'ord.reason.new_stock' => 'ของเข้าใหม่',
     'ord.reason.customer_return' => 'ลูกค้าคืนสินค้า',
     'ord.reason.loan_back' => 'ได้ของที่ให้ยืมคืน',

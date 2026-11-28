@@ -451,7 +451,7 @@ function open_order_qty(int $itemId): int {
  */
 function stock_reason_keys(): array {
     return [
-        'Moved' => 'moved', 'Initial stock' => 'initial',
+        'Moved' => 'moved', 'Initial stock' => 'initial', 'CSV import' => 'csv_import',
         'New stock arrived' => 'new_stock', 'Customer return' => 'customer_return', 'Returned from loan' => 'loan_back',
         'Miscount' => 'miscount', 'Other' => 'other', 'Damaged' => 'damaged', 'Expired' => 'expired',
         'Lost / missing' => 'lost', 'Sample / giveaway' => 'sample', 'Lent out' => 'lent',

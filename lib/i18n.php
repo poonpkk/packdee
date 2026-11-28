@@ -143,7 +143,7 @@ function tdate(string $format, ?int $ts = null): string {
  *  a unit the shop typed stays as typed (English adds an s for more than one). */
 function unit_label(string $unit, int $qty = 2): string {
     if ($unit === 'pcs' || $unit === '') return t('items.unit_pcs');
-    if (current_lang() !== 'en') return $unit;
+    if (current_lang() !== 'en' || !preg_match('/^[A-Za-z ]+$/', $unit)) return $unit;   // a Thai unit gets no English “s”
     // A unit already written as a plural ("units") must not become "unitss".
     return $unit . ($qty === 1 || substr($unit, -1) === 's' ? '' : 's');
 }
