@@ -319,6 +319,7 @@ return [
     'js.pack.scan_label' => 'สแกนใบปะหน้า',
     'js.pack.packs' => 'แพ็ค {what}',
     'js.pack.tap_first' => 'แตะสินค้าที่ใส่กล่องก่อน',
+    'js.pack.no_items' => 'ยังไม่มีสินค้า',
     'js.pack.held_label' => 'ใบปะหน้า',
     'js.pack.held_hint' => 'แตะสินค้าในกล่อง แล้วกดแพ็ค',
     'js.pack.drop_label' => 'ทิ้งใบปะหน้านี้',

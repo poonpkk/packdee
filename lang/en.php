@@ -319,6 +319,7 @@ return [
     'js.pack.scan_label' => 'Scan the shipping label',
     'js.pack.packs' => 'Packs {what}',
     'js.pack.tap_first' => 'Tap what’s in this box first',
+    'js.pack.no_items' => 'No items yet',
     'js.pack.held_label' => 'Label',
     'js.pack.held_hint' => 'tap what’s inside, then Pack',
     'js.pack.drop_label' => 'Drop this label',

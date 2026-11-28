@@ -449,6 +449,7 @@
     else if (S.flash) say = QP.icon('tick') + ' ' + esc(T('js.pack.packed_caption', { what: S.flash.text }));
     else if (S.held) say = '';
     else if (ls.length) say = esc(T('js.pack.scan_label')) + '<small>' + esc(T('js.pack.packs', { what: linesText(ls) })) + '</small>';
+    else if (!order.length) say = esc(T('js.pack.no_items'));
     else say = esc(T('js.pack.scan_label')) + '<small>' + esc(T('js.pack.tap_first')) + '</small>';
     sayEl.innerHTML = say;
     sayEl.classList.toggle('ok', !!S.flash && !S.busy && !S.sheet && S.camera !== 'blocked');
