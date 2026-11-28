@@ -151,7 +151,7 @@ unless the user prefers English.
 
 **3c. ร้านของคุณ** (Your shop)
 - **ชื่อร้าน** (shown in the browser tab title, see Facts), **ชื่อของคุณ**, **ชื่อผู้ใช้** (default `admin`),
-  **PIN** (masked as dots, default `1234`; hint `PIN ตัวเลข 4–8 หลัก ค่าเริ่มต้น 1234 ตั้งเองได้ หรือเปลี่ยนภายหลังในหน้าผู้ใช้`),
+  **PIN** (masked as dots, default `1234`; hint `ตัวเลข 4–8 หลัก เปลี่ยนภายหลังได้ในหน้าผู้ใช้`),
   **เขตเวลา** (auto-filled; Thailand = `Asia/Bangkok`), **ใส่ข้อมูลร้านตัวอย่าง** (ticked).
 - Tell them to choose their own PIN and remember it, but **not** to tell you. To pick their own,
   clear the dots in **PIN** and type it.
@@ -168,7 +168,7 @@ unless the user prefers English.
 - Click **เปิด PackDee → เข้าสู่ระบบ** (Open PackDee → Sign in), or open `http://localhost/packdee/`.
   The page says **เข้าสู่ระบบ** with **ชื่อผู้ใช้** and **PIN** → button **เข้าสู่ระบบ**.
 - **Expected:** the Home screen (**หน้าแรก**). Computer: menu on the left. Phone-size screen: bottom bar
-  **หน้าแรก · เช็ก · แพ็ค · ประวัติ · เมนู** (Home · Check · Pack · History · Menu).
+  **หน้าแรก · เช็ก · ตัดสต็อก · ประวัติ · เมนู** (Home · Check · Pack · History · Menu).
 - **Change the PIN** (needed if they kept `1234`; with demo data also change `staff`'s `1111`):
   - Computer: left sidebar → **ผู้ใช้** (Users). Phone: **เมนู** → under **จัดการร้าน** → **ผู้ใช้**.
   - Tap their own row (tagged **แอดมิน**) → the form turns into **แก้ไขผู้ใช้** → type the new PIN in
@@ -180,14 +180,14 @@ unless the user prefers English.
 
 ### Step 5: Quick tour, what to do first
 Ask which they want: explore the demo, or set up their real products.
-- **Explore the demo:** open **แพ็ค** (Pack). There is no single/multi switch: tap the product tiles
+- **Explore the demo:** open **ตัดสต็อก** (Pack). There is no single/multi switch: tap the product tiles
   going in the box (any mix). Each tap adds one; on a selected tile **+** adds another of the same and
   **−** removes one. The **ในกล่อง** (In box) line shows what's in it. Then show a shipping label to
-  the webcam: the scan packs it straight away and the caption turns green `แพ็คแล้ว · …`.
+  the webcam: the scan packs it straight away and the caption turns green `ตัดสต็อกแล้ว · …`.
   - What they tapped **stays** for the next label (a run of the same parcel is scan, scan, scan) until
     they tap **ล้าง** (Clear). Different parcel → **ล้าง**, then tap its items.
-  - Label scanned with an empty box → the label waits at the top (`ใบปะหน้า … · แตะสินค้าในกล่อง แล้วกดแพ็ค`):
-    tap the items, then **แพ็ค**.
+  - Label scanned with an empty box → the label waits at the top (`ใบปะหน้า … · แตะสินค้าในกล่อง แล้วกดตัดสต็อก`):
+    tap the items, then **ตัดสต็อก**.
   - The order-source chip top-right (TikTok / Shopee / Manual) is saved with each parcel; tap it to change.
   - **สแกนล่าสุด** (Last scanned) under the tiles shows their latest parcel, still there after a reload.
     Right after a scan it has **ย้อนกลับ** (Undo), which puts the units back on the rack.
@@ -207,7 +207,7 @@ Ask which they want: explore the demo, or set up their real products.
 - **QR labels:** **สินค้า** → **พิมพ์ป้าย QR** (Print QR labels) → choose labels → **พิมพ์**. Needs
   internet. Stick each label on its packing rack (1 rack = 1 product). Racks used by Pack are set in
   **ตั้งค่า** → **ชั้นแพ็ค** (Packing racks).
-- **Daily:** **แพ็ค** for orders, **เติมชั้น** (Refill racks) to move stock from a shelf to the rack,
+- **Daily:** **ตัดสต็อก** for orders, **เติมสินค้า** (Refill racks) to move stock from a shelf to the rack,
   **นับกล่อง** (Count) to scan sealed parcels before handover.
 - To pack with a phone camera, go to section 5.
 
@@ -247,9 +247,9 @@ Ask which they want: explore the demo, or set up their real products.
 | `Database connection failed. Is MySQL running? Check the details in config.php.` <!-- CHECK: hard-coded English in lib/db.php, not in lang/th.php; update if it gets translated --> | MySQL stopped after install (common after a reboot) | Start MySQL in XAMPP. Don't edit `config.php`. If MySQL's port changed since install, reinstall ("Start over") or ask for help |
 | `ชื่อผู้ใช้หรือ PIN ไม่ถูกต้อง` (Wrong username or PIN) | Typo | Check the username spelling; PIN is digits. Forgot it → "Forgot the admin PIN" |
 | `ลองผิดหลายครั้งเกินไป รอ 15 นาทีแล้วลองใหม่` (Too many attempts) | Lockout after repeated wrong PINs | Wait 15 minutes. Don't keep guessing |
-| แพ็ค: `กล้องปิดอยู่` (`อนุญาตให้ใช้กล้อง หรือแตะ ? เพื่อพิมพ์เลข`); เช็ก / นับกล่อง: `เปิดกล้องไม่ได้ อนุญาตการใช้กล้อง`; or `กล้องใช้ได้เฉพาะหน้า https` | Camera permission denied, or page not HTTPS/localhost | Click the camera/lock icon in the address bar → Allow, reload. On a phone see section 5 |
+| ตัดสต็อก: `กล้องปิดอยู่` (`อนุญาตให้ใช้กล้อง หรือแตะ ? เพื่อพิมพ์เลข`); เช็ก / นับกล่อง: `เปิดกล้องไม่ได้ อนุญาตการใช้กล้อง`; or `กล้องใช้ได้เฉพาะหน้า https` | Camera permission denied, or page not HTTPS/localhost | Click the camera/lock icon in the address bar → Allow, reload. On a phone see section 5 |
 | `ไม่พบกล้อง` / `กล้องถูกใช้อยู่ ปิดแอปอื่นก่อน` | No webcam, or another app (Zoom, LINE, Camera) holds it | Close the other app and reload; no webcam → use **?** and type the number |
-| `โหลดตัวสแกนไม่ได้ รีโหลดหน้า` (แพ็ค) / `โหลดตัวสแกนไม่สำเร็จ รีโหลดหน้า` (เช็ก, นับกล่อง) | The scanner files didn't load. They ship with the app (no internet needed), so usually an incomplete copy or an old cached page | Reload. Still there → check `packdee\assets\vendor\zxing\` holds `zxing_reader.wasm` and `zxing-reader.min.js`; if not, copy the whole PackDee folder again (keep `config.php` and `uploads/`) |
+| `โหลดตัวสแกนไม่ได้ รีโหลดหน้า` (ตัดสต็อก) / `โหลดตัวสแกนไม่สำเร็จ รีโหลดหน้า` (เช็ก, นับกล่อง) | The scanner files didn't load. They ship with the app (no internet needed), so usually an incomplete copy or an old cached page | Reload. Still there → check `packdee\assets\vendor\zxing\` holds `zxing_reader.wasm` and `zxing-reader.min.js`; if not, copy the whole PackDee folder again (keep `config.php` and `uploads/`) |
 | Labels page: `โหลด QR ไม่สำเร็จ รีโหลดหน้าใหม่`; **สถิติ** charts missing | No internet: label printing and charts load from a CDN | Connect to the internet, reload |
 | Forgot the admin PIN | | Another admin resets it in **ผู้ใช้**. Only admin: README section "Forgot the admin PIN" (make a hash with `C:\xampp\php\php.exe -r "echo password_hash('1234', PASSWORD_DEFAULT);"`, paste it into `pin_hash` of their row in phpMyAdmin → `packdee` → `users` → **Edit** → **Go**). Coach it step by step; the PIN never goes in chat |
 | **Start over** (wipes all PackDee data) | | Confirm they really want to lose the data (backup: phpMyAdmin → `packdee` → **Export** → **Go**). Then delete `config.php` from the `packdee` folder; phpMyAdmin → `packdee` → **Operations** → **Drop the database**; open `install.php` again (the **ติดตั้งแล้ว** page lists the same steps under **เริ่มใหม่**) |

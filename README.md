@@ -10,11 +10,11 @@ MySQL, runs on XAMPP. The app is in **Thai by default**, with a switch to Englis
 > **ให้ AI ช่วยติดตั้ง:** ส่งลิงก์ไฟล์ [AI-INSTALL.md](AI-INSTALL.md) ให้ ChatGPT / Claude / Gemini แล้วพิมพ์ว่า "ช่วยติดตั้งให้หน่อย" ·
 > **Let an AI install it with you:** give ChatGPT, Claude or Gemini the link to [AI-INSTALL.md](AI-INSTALL.md).
 
-On **แพ็ค** (Pack) you tap the items going into the box, then scan the shipping
+On **ตัดสต็อก** (Pack) you tap the items going into the box, then scan the shipping
 label with the phone camera. Stock comes off the packing rack and the parcel is
 logged with who packed it, what, from which rack and when. Each packing rack
 holds one product (1 rack = 1 SKU) and carries a QR label; you scan those rack
-labels in **เช็ก** (Check), **เติมชั้น** (Refill racks) and **นับกล่อง** (Count).
+labels in **เช็ก** (Check), **เติมสินค้า** (Refill racks) and **นับกล่อง** (Count).
 
 ## Screenshots
 
