@@ -14,6 +14,8 @@
  * is unbroken and items.qty = SUM(item_locations.qty) at the end.
  */
 
+require_once __DIR__ . '/i18n.php';   // t() for the log lines shown by the setup wizard
+
 /** Order channels every install starts with. Returns false if there were some already. */
 function seed_pick_sources(PDO $pdo): bool {
     if ((int)$pdo->query('SELECT COUNT(*) FROM pick_sources')->fetchColumn() > 0) return false;
@@ -65,7 +67,7 @@ function demo_catalogue(): array {
  */
 function seed_demo_data(PDO $pdo, array $admin): array {
     if ((int)$pdo->query('SELECT COUNT(*) FROM items')->fetchColumn() > 0) {
-        throw new RuntimeException('There are already items in this database, so the demo was not added.');
+        throw new RuntimeException(t('demo.err.has_items'));
     }
 
     // Timestamps are written as local wall-clock strings, so make the session read
@@ -84,7 +86,7 @@ function seed_demo_data(PDO $pdo, array $admin): array {
     if ($own) $pdo->beginTransaction();
     try {
         $msgs = [];
-        if (seed_pick_sources($pdo)) $msgs[] = 'Added order sources: TikTok, Shopee, Manual.';
+        if (seed_pick_sources($pdo)) $msgs[] = t('demo.log.sources');
 
         // --- People -----------------------------------------------------------
         $pdo->prepare('UPDATE users SET created_at = ? WHERE id = ?')->execute([$fmt($begin), (int)$admin['id']]);
@@ -95,7 +97,7 @@ function seed_demo_data(PDO $pdo, array $admin): array {
             $staffU = ['id' => (int)$row['id'], 'name' => $row['name']];
         } else {
             $staffU = ['id' => create_app_user($pdo, 'Sam', 'staff', '1111', 'picker', $fmt($begin)), 'name' => 'Sam'];
-            $msgs[] = 'Added a demo packer: staff / PIN 1111.';
+            $msgs[] = t('demo.log.packer');
         }
 
         // --- Items + locations (qty written at the end, from the simulation) ----
@@ -126,7 +128,7 @@ function seed_demo_data(PDO $pdo, array $admin): array {
         // Every SKU's primary rack is part of the packing bay (Home "Packing racks", Refill).
         $set = $pdo->prepare('INSERT INTO app_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)');
         $set->execute(['packing_bay_labels', json_encode(array_values(array_map(fn($s) => $s['rack'], $S)))]);
-        $set->execute(['packing_bay_name', 'Packing racks']);
+        // packing_bay_name stays unset: the screens then show the name in the shop's language.
 
         // --- Writers (the same row shapes the app writes) ---------------------
         $mv = $pdo->prepare('INSERT INTO movements
@@ -357,8 +359,8 @@ function seed_demo_data(PDO $pdo, array $admin): array {
     }
 
     $locCount = array_sum(array_map(fn($s) => count($s['locs']), $S));
-    $msgs[] = sprintf('Added %d demo items in %d locations.', count($S), $locCount);
-    $msgs[] = sprintf('Added %d days of history: %d parcels, %d picks, %d restocks, %d moves, %d adjustments.',
-                      $DAYS + 1, count($orders), $count['pick'], $count['restock'], $count['move'] / 2, $count['adjust']);
+    $msgs[] = t('demo.log.items', ['items' => count($S), 'locs' => $locCount]);
+    $msgs[] = t('demo.log.history', ['days' => $DAYS + 1, 'parcels' => count($orders), 'picks' => $count['pick'],
+                'restocks' => $count['restock'], 'moves' => intdiv((int)$count['move'], 2), 'adjust' => $count['adjust']]);
     return $msgs;
 }

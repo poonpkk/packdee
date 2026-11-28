@@ -31,27 +31,27 @@ $recent = db()->query(
      WHERE NOT (m.type = 'move' AND m.delta < 0)
      ORDER BY m.created_at DESC, m.id DESC LIMIT 3")->fetchAll();
 
-header_html('Home', 'home');
+header_html(t('nav.home'), 'home');
 ?>
 <a class="hm-hero" href="<?= e(base_url('pack.php')) ?>">
   <span class="hm-hero-t">
-    <small>Today</small>
-    <span class="hm-big"><b><?= (int)$today['parcels'] ?></b> <em>parcel<?= $today['parcels'] === 1 ? '' : 's' ?></em></span>
-    <span class="hm-sub"><?= (int)$today['units'] ?> unit<?= $today['units'] === 1 ? '' : 's' ?> · Yesterday <?= $yesterday ?></span>
+    <small><?= te('common.today') ?></small>
+    <span class="hm-big"><b><?= (int)$today['parcels'] ?></b> <em><?= te('home.parcel_word', ['n' => (int)$today['parcels']]) ?></em></span>
+    <span class="hm-sub"><?= te('common.units', ['n' => (int)$today['units']]) ?> · <?= te('home.yesterday', ['y' => $yesterday]) ?></span>
   </span>
-  <span class="hm-packbtn"><?= icon('pack') ?> Pack</span>
+  <span class="hm-packbtn"><?= icon('pack') ?> <?= te('nav.pack') ?></span>
 </a>
 
 <div class="hm-pair">
 <div class="card hm-racks">
-  <div class="hm-h"><b>Packing racks</b>
-    <a class="btn sm" href="<?= e(base_url('refill.php')) ?>"><?= icon('move') ?> Refill</a></div>
+  <div class="hm-h"><b><?= te('home.racks') ?></b>
+    <a class="btn sm" href="<?= e(base_url('refill.php')) ?>"><?= icon('move') ?> <?= te('home.refill') ?></a></div>
   <?php if (!$stock): // a new, empty shop: items come first, racks are set up after ?>
-    <p class="note" style="margin:0">No items yet.
-      <?php if ($u['role'] === 'admin'): ?><a href="<?= e(base_url('admin/item_edit.php')) ?>">Add one in Inventory</a>.<?php endif; ?></p>
+    <p class="note" style="margin:0"><?= te('home.no_items') ?>
+      <?php if ($u['role'] === 'admin'): ?><a href="<?= e(base_url('admin/item_edit.php')) ?>"><?= te('home.add_one') ?></a><?php endif; ?></p>
   <?php elseif (!$racks): ?>
-    <p class="note" style="margin:0">No packing racks.
-      <?php if ($u['role'] === 'admin'): ?><a href="<?= e(base_url('admin/settings.php')) ?>">Set them up in Settings</a>.<?php endif; ?></p>
+    <p class="note" style="margin:0"><?= te('home.no_racks') ?>
+      <?php if ($u['role'] === 'admin'): ?><a href="<?= e(base_url('admin/settings.php')) ?>"><?= te('home.set_racks') ?></a><?php endif; ?></p>
   <?php endif; ?>
   <div class="hm-rings<?= count($racks) > 3 ? ' many' : '' ?>">
   <?php foreach ($racks as $r): $low = $r['qty'] < RACK_LOW; $pct = min(100, round($r['qty'] / $rackMax * 100)); ?>
@@ -59,7 +59,7 @@ header_html('Home', 'home');
       <span class="g">
         <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27" pathLength="100"/><?php if ($pct > 0): ?><circle class="fg" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="<?= $pct ?> 100"/><?php endif; ?></svg>
         <b><?= $r['qty'] ?></b>
-        <?php if ($low): ?><span class="hm-low">Low</span><?php endif; ?>
+        <?php if ($low): ?><span class="hm-low"><?= te('status.low') ?></span><?php endif; ?>
       </span>
       <span class="n"><?= e($r['name']) ?></span>
     </a>
@@ -69,26 +69,26 @@ header_html('Home', 'home');
 
 <?php if ($stock): $isAdmin = $u['role'] === 'admin'; ?>
 <div class="card hm-stock">
-  <div class="hm-h"><b>Stock</b>
-    <span class="hm-total"><b><?= number_format($stockTotal) ?></b> units</span></div>
+  <div class="hm-h"><b><?= te('home.stock') ?></b>
+    <span class="hm-total"><b><?= number_format($stockTotal) ?></b> <?= te('home.unit_word', ['n' => $stockTotal]) ?></span></div>
   <ul class="hm-sl">
   <?php foreach ($stock as $s): $q = (int)$s['qty']; $low = $q <= (int)$s['min_qty']; /* total low only; racks have their rings */ ?>
     <li<?= item_style((int)$s['id']) ?><?= $low ? ' class="low"' : '' ?>>
       <span class="n"><span class="sc-dot"></span><?= e($s['name']) ?></span>
       <span class="hm-mini"><i style="width:<?= max(2, round(max(0, $q) / $stockMax * 100)) ?>%"></i></span>
       <b><?= number_format($q) ?></b>
-      <?php if ($low): ?><span class="hm-low">Low</span><?php endif; ?>
+      <?php if ($low): ?><span class="hm-low"><?= te('status.low') ?></span><?php endif; ?>
     </li>
   <?php endforeach; ?>
   </ul>
   <?php if ($isAdmin): ?>
-    <a class="hm-stock-all" href="<?= e(base_url('admin/index.php')) ?>">By location <?= icon('chevron') ?></a>
+    <a class="hm-stock-all" href="<?= e(base_url('admin/index.php')) ?>"><?= te('home.by_location') ?> <?= icon('chevron') ?></a>
   <?php endif; ?>
 </div>
 <?php endif; ?>
 </div>
 
-<div class="hm-h hm-acth"><b>Activity</b><a href="<?= e(base_url('admin/history.php')) ?>">All <?= icon('chevron') ?></a></div>
+<div class="hm-h hm-acth"><b><?= te('home.activity') ?></b><a href="<?= e(base_url('admin/history.php')) ?>"><?= te('common.all') ?> <?= icon('chevron') ?></a></div>
 <div class="activity hm-recent">
   <?php foreach ($recent as $r):
         $neg  = $r['delta'] < 0;
@@ -104,19 +104,19 @@ header_html('Home', 'home');
         } else {
             $where = $here;
         }
-        $tc = $move ? ['t-move','move','Moved'] : ($r['type'] === 'pick' ? ['t-pack','pack','Packed'] : ($neg ? ['t-remove','minus','Removed'] : ['t-add','plus','Added']));
+        $tc = $move ? ['t-move','move',t('home.t.move')] : ($r['type'] === 'pick' ? ['t-pack','pack',t('home.t.pack')] : ($neg ? ['t-remove','minus',t('home.t.remove')] : ['t-add','plus',t('home.t.add')]));
         $amt = $move ? (string)abs((int)$r['delta']) : ($neg ? '−' . abs((int)$r['delta']) : '+' . (int)$r['delta']);
         $cls = $move || $r['type'] === 'pick' ? 'out' : ($neg ? 'neg' : 'pos'); ?>
     <div class="row">
-      <span class="dot <?= $tc[0] ?>" title="<?= $tc[2] ?>"><?= icon($tc[1]) ?></span>
-      <div class="t"><span class="hm-what"><?= e($r['name']) ?><?php if ($undo): ?> <span class="hm-undo">Undo</span><?php endif; ?></span>
-        <small><?= $tc[2] ?> · <?= e($where) ?> · <?= e($r['picker']) ?><?= $extra !== '' ? ' · ' . e($extra) : '' ?></small></div>
+      <span class="dot <?= $tc[0] ?>" title="<?= e($tc[2]) ?>"><?= icon($tc[1]) ?></span>
+      <div class="t"><span class="hm-what"><?= e($r['name']) ?><?php if ($undo): ?> <span class="hm-undo"><?= te('common.undo') ?></span><?php endif; ?></span>
+        <small><?= e($tc[2]) ?> · <?= e($where) ?> · <?= e($r['picker']) ?><?= $extra !== '' ? ' · ' . e($extra) : '' ?></small></div>
       <span class="hm-r">
         <span class="amt <?= $cls ?>"><?= $amt ?></span>
         <time><?= e(substr((string)$r['created_at'], 11, 5)) ?></time>
       </span>
     </div>
   <?php endforeach; ?>
-  <?php if (!$recent): ?><div class="row"><div class="t">Nothing yet.</div></div><?php endif; ?>
+  <?php if (!$recent): ?><div class="row"><div class="t"><?= te('home.nothing') ?></div></div><?php endif; ?>
 </div>
 <?php footer_html('home');

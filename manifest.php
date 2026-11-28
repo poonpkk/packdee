@@ -7,7 +7,8 @@ $cfg = config();
 echo json_encode([
     'name'             => $cfg['app_name'],
     'short_name'       => 'PackDee',
-    'description'      => 'PackDee: free scan-to-pack stock and order packing, by AI ดิวะ.',
+    'description'      => t('manifest.description'),
+    'lang'             => current_lang(),
     'start_url'        => base_url('index.php'),
     'scope'            => base_url(''),
     'display'          => 'standalone',

@@ -16,6 +16,7 @@
 const PACKDEE_INSTALLER = true;
 
 require_once __DIR__ . '/lib/db.php';          // APP_VERSION + the app's timezone only
+require_once __DIR__ . '/lib/i18n.php';        // t(); the language comes from ?lang= / cookie here
 require_once __DIR__ . '/lib/migrations.php';
 require_once __DIR__ . '/lib/demo.php';
 
@@ -28,6 +29,14 @@ header('Referrer-Policy: no-referrer');
 
 function ss_h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
+/** t(), escaped, with {name} placeholders filled by ready-made HTML (e.g. <code>…</code>). */
+function ss_th(string $key, array $html = []): string {
+    $s = ss_h(t($key));
+    $map = [];
+    foreach ($html as $k => $v) $map['{' . $k . '}'] = $v;
+    return strtr($s, $map);
+}
+
 function ss_csrf(): string {
     if (empty($_SESSION['ss_csrf'])) $_SESSION['ss_csrf'] = bin2hex(random_bytes(16));
     return $_SESSION['ss_csrf'];
@@ -37,7 +46,7 @@ function ss_csrf_ok(): bool {
     return is_string($t) && $t !== '' && hash_equals($_SESSION['ss_csrf'] ?? '', $t);
 }
 function ss_redirect(string $step): void {
-    header('Location: install.php?step=' . rawurlencode($step), true, 303);
+    header('Location: install.php?step=' . rawurlencode($step) . '&lang=' . current_lang(), true, 303);
     exit;
 }
 
@@ -52,25 +61,25 @@ function ss_existing_config(string $file): ?array {
 function ss_requirements(): array {
     $win = PHP_OS_FAMILY === 'Windows';
     $ini = php_ini_loaded_file() ?: 'php.ini';
-    $iniHint = $win
-        ? 'XAMPP Control Panel → Apache “Config” → PHP (php.ini). Find the line %s, delete the ; at its start, save, then Stop and Start Apache.'
-        : 'Open ' . $ini . ', find the line %s, delete the ; at its start, save, then restart Apache.';
+    $iniHint = fn(string $line) => $win
+        ? t('install.req.ini_win', ['line' => $line])
+        : t('install.req.ini', ['ini' => $ini, 'line' => $line]);
     $up  = __DIR__ . '/uploads';
     if (!is_dir($up)) @mkdir($up, 0755, true);
     $permHint = fn(string $path) => $win
-        ? 'Right-click the folder ' . $path . ' → Properties → Security → Edit → Users → tick “Modify”.'
-        : 'In Terminal run: chmod -R a+w "' . $path . '"';
+        ? t('install.req.perm_win', ['path' => $path])
+        : t('install.req.perm_nix', ['path' => $path]);
 
     return [
-        ['PHP ' . SS_MIN_PHP . ' or newer (you have ' . PHP_VERSION . ')',
+        [t('install.req.php', ['min' => SS_MIN_PHP, 'have' => PHP_VERSION]),
             version_compare(PHP_VERSION, SS_MIN_PHP, '>='), true,
-            'Install a current XAMPP (it ships PHP 8) from apachefriends.org.'],
-        ['PDO MySQL driver (pdo_mysql)', extension_loaded('pdo_mysql'), true, sprintf($iniHint, 'extension=pdo_mysql')],
-        ['Multibyte strings (mbstring)', extension_loaded('mbstring'), true, sprintf($iniHint, 'extension=mbstring')],
-        ['Sessions', function_exists('session_start'), true, 'Your PHP build has sessions disabled. Reinstall XAMPP.'],
-        ['The uploads folder is writable (item and label photos)', is_dir($up) && is_writable($up), false, $permHint($up)],
-        ['The app folder is writable (to save config.php)', is_writable(__DIR__), false,
-            $permHint(__DIR__) . ' Or skip it: you will get the file to save by hand.'],
+            t('install.req.php_hint')],
+        [t('install.req.pdo'), extension_loaded('pdo_mysql'), true, $iniHint('extension=pdo_mysql')],
+        [t('install.req.mb'), extension_loaded('mbstring'), true, $iniHint('extension=mbstring')],
+        [t('install.req.sess'), function_exists('session_start'), true, t('install.req.sess_hint')],
+        [t('install.req.uploads'), is_dir($up) && is_writable($up), false, $permHint($up)],
+        [t('install.req.appdir'), is_writable(__DIR__), false,
+            $permHint(__DIR__) . ' ' . t('install.req.appdir_skip')],
     ];
 }
 
@@ -91,16 +100,16 @@ function ss_db_error(PDOException $e, array $db): string {
     $code = preg_match('/\[(\d{4})\]/', $msg, $m) ? (int)$m[1] : (int)($e->errorInfo[1] ?? 0);
     $where = $db['host'] . ':' . (int)$db['port'];
     switch ($code) {
-        case 1045: return 'MySQL turned down that username or password. On a fresh XAMPP the user is root with an empty password (MAMP: root / root).';
+        case 1045: return t('install.err.1045');
         case 2002:
         case 2003:
-        case 2006: return 'Can’t reach MySQL at ' . $where . '. Start MySQL in the XAMPP Control Panel (it turns green), then try again. MAMP uses port 8889.';
-        case 2005: return 'Unknown server “' . $db['host'] . '”. On your own computer use localhost.';
+        case 2006: return t('install.err.2002', ['where' => $where]);
+        case 2005: return t('install.err.2005', ['host' => $db['host']]);
         case 1044:
-        case 1227: return 'User “' . $db['user'] . '” isn’t allowed to create the database “' . $db['name'] . '”. Create it in phpMyAdmin first, or use root.';
-        case 1049: return 'Database “' . $db['name'] . '” doesn’t exist and couldn’t be created.';
+        case 1227: return t('install.err.1044', ['user' => $db['user'], 'name' => $db['name']]);
+        case 1049: return t('install.err.1049', ['name' => $db['name']]);
     }
-    return 'MySQL said: ' . preg_replace('/^SQLSTATE\[[^\]]*\]\s*(\[\d+\]\s*)?/', '', $msg);
+    return t('install.err.mysql', ['msg' => preg_replace('/^SQLSTATE\[[^\]]*\]\s*(\[\d+\]\s*)?/', '', $msg)]);
 }
 
 /** Does this database already hold an install (users or items)? */
@@ -185,15 +194,15 @@ if ($view === 'db' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     ];
     $dbForm = $db;
     if (!ss_csrf_ok()) {
-        $err = 'This page expired. Try again.';
+        $err = t('common.err.expired');
     } elseif (!preg_match('/^[A-Za-z0-9._\-]+$/', $db['host'])) {
-        $err = 'Server: letters, numbers, dots and dashes only (usually localhost).';
+        $err = t('install.err.host');
     } elseif ($db['port'] < 1 || $db['port'] > 65535) {
-        $err = 'Port: a number such as 3306.';
+        $err = t('install.err.port');
     } elseif (!preg_match('/^[A-Za-z0-9_]{1,64}$/', $db['name'])) {
-        $err = 'Database name: letters, numbers and _ only, e.g. packdee.';
+        $err = t('install.err.dbname');
     } elseif ($db['user'] === '' || strlen($db['user']) > 80) {
-        $err = 'Enter the MySQL username (XAMPP: root).';
+        $err = t('install.err.dbuser');
     } else {
         try {
             $pdo = ss_connect($db, false);
@@ -205,7 +214,7 @@ if ($view === 'db' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $pdo = ss_connect($db, true);
             if (ss_db_in_use($pdo)) {
-                $err = 'Database “' . $db['name'] . '” already holds a PackDee install. Pick another name, or delete that database in phpMyAdmin to start fresh.';
+                $err = t('install.err.in_use', ['name' => $db['name']]);
             } else {
                 $_SESSION['ss_db'] = $db;
                 ss_redirect('admin');
@@ -228,19 +237,19 @@ if ($view === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     ];
     $shopForm = $f;
     if (!ss_csrf_ok()) {
-        $err = 'This page expired. Try again.';
+        $err = t('common.err.expired');
     } elseif ($f['app_name'] === '' || mb_strlen($f['app_name']) > 60) {
-        $err = 'Shop name: 1–60 characters.';
+        $err = t('install.err.shop');
     } elseif ($f['admin_name'] === '' || mb_strlen($f['admin_name']) > 80) {
-        $err = 'Your name: 1–80 characters.';
+        $err = t('install.err.yourname');
     } elseif (!preg_match('/^[a-z0-9._\-]{2,40}$/', $f['username'])) {
-        $err = 'Username: 2–40 letters, numbers, dots, dashes or _.';
+        $err = t('install.err.username');
     } elseif (!preg_match('/^\d{4,8}$/', $f['pin'])) {
-        $err = 'PIN: 4–8 digits.';
+        $err = t('install.err.pin');
     } elseif ($f['demo'] && $f['username'] === 'staff') {
-        $err = '“staff” is the demo packer’s username. Choose another.';
+        $err = t('install.err.staff');
     } elseif (!in_array($f['timezone'], timezone_identifiers_list(), true)) {
-        $err = 'Time zone: pick one from the list, e.g. Europe/London.';
+        $err = t('install.err.tz');
     } else {
         // "Today", and the demo's three weeks of history, follow the shop's own clock.
         date_default_timezone_set($f['timezone']);
@@ -248,15 +257,19 @@ if ($view === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $log = [];
         try {
             $pdo = ss_connect($db, true);
-            if (ss_db_in_use($pdo)) throw new RuntimeException('Database “' . $db['name'] . '” already holds a PackDee install. Go back and pick another name.');
+            if (ss_db_in_use($pdo)) throw new RuntimeException(t('install.err.in_use_back', ['name' => $db['name']]));
             foreach (run_migrations($pdo) as $line) $log[] = $line;
+            // The language this wizard ran in becomes the shop's language (Settings can change it).
+            $pdo->prepare('INSERT INTO app_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)')
+                ->execute(['lang', current_lang()]);
+            $log[] = t('install.log.lang', ['lang' => i18n_lang_names()[current_lang()]]);
             // Tables are built (DDL can't be rolled back); the rows go in all-or-nothing,
             // so a failed demo seed leaves an empty database that can simply be retried.
             $pdo->beginTransaction();
             try {
-                if (seed_pick_sources($pdo)) $log[] = 'Added order sources: TikTok, Shopee, Manual.';
+                if (seed_pick_sources($pdo)) $log[] = t('demo.log.sources');
                 $adminId = create_app_user($pdo, $f['admin_name'], $f['username'], $f['pin'], 'admin');
-                $log[] = 'Created admin “' . $f['username'] . '”.';
+                $log[] = t('install.log.admin', ['user' => $f['username']]);
                 if ($f['demo']) {
                     foreach (seed_demo_data($pdo, ['id' => $adminId, 'name' => $f['admin_name']]) as $line) $log[] = $line;
                 }
@@ -271,7 +284,7 @@ if ($view === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $php = ss_config_php($db, $f['app_name'], false, $f['timezone']);
             $written = @file_put_contents($CONFIG_FILE, $php, LOCK_EX) !== false;
-            if ($written) $log[] = 'Saved config.php.';
+            if ($written) $log[] = t('install.log.config');
 
             $_SESSION['ss_done'] = [
                 'app_name' => $f['app_name'], 'username' => $f['username'], 'pin_default' => $f['pin'] === '1234', 'demo' => $f['demo'],
@@ -284,7 +297,7 @@ if ($view === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (PDOException $e) {
             $err = ss_db_error($e, $db);
         } catch (Throwable $e) {
-            $err = $e instanceof RuntimeException ? $e->getMessage() : 'Setup stopped: ' . $e->getMessage();
+            $err = $e instanceof RuntimeException ? $e->getMessage() : t('install.err.stopped', ['msg' => $e->getMessage()]);
         }
     }
 }
@@ -292,15 +305,16 @@ if ($view === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
-$steps = ['check' => 'Check', 'db' => 'Database', 'admin' => 'Your shop', 'done' => 'Done'];
+$steps = ['check' => t('install.step.check'), 'db' => t('install.step.db'), 'admin' => t('install.step.admin'), 'done' => t('install.step.done')];
+$L = '&lang=' . current_lang();   // keeps the chosen language on every link and form
 $cur   = array_search($view, array_keys($steps), true);
 ?><!doctype html>
-<html lang="en">
+<html lang="<?= ss_h(current_lang()) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Set up · PackDee</title>
+<title><?= ss_h(t('install.title')) ?> · PackDee</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -313,6 +327,7 @@ $cur   = array_search($view, array_keys($steps), true);
   .ss-head span{color:var(--muted,#6B7079);font:600 11px/1 var(--mono,monospace);letter-spacing:.1em;text-transform:uppercase;padding-top:4px}
   .ss-steps{display:flex;gap:5px;margin:0 0 16px;padding:0;list-style:none;flex-wrap:wrap}
   .ss-steps li{font:600 11px/1.3 var(--mono,monospace);letter-spacing:.04em;text-transform:uppercase;padding:5px 8px;border-radius:var(--r-sm,4px);background:var(--card,#fff);border:1px solid var(--line,#D9D8D2);color:var(--muted,#6B7079)}
+  html:lang(th) .ss-steps li{font:600 12.5px/1.4 var(--sans,sans-serif);padding:4px 8px}
   .ss-steps li.on{background:var(--ink,#1F2228);border-color:var(--ink,#1F2228);color:#fff}
   .ss-steps li.past{color:var(--ink,#1F2228)}
   .ss-wrap h1{font-size:22px;margin:0 0 6px}
@@ -338,11 +353,18 @@ $cur   = array_search($view, array_keys($steps), true);
   .ss-actions .btn{flex:1 1 auto}
   ol.ss-how{padding-left:20px;margin:0 0 16px} ol.ss-how li{margin:0 0 8px}
   .ss-foot{margin:22px 0 0;text-align:center;color:var(--muted,#6B7079);font-size:12px}
+  .ss-lang{margin-left:auto;font-size:13px;color:var(--muted,#6B7079);white-space:nowrap}
+  .ss-lang a{color:var(--muted,#6B7079);text-decoration:none;padding:4px 2px}
+  .ss-lang a.on{color:var(--ink,#1F2228);font-weight:700}
+  html:lang(th) .ss-steps li,html:lang(th) .ss-head span{letter-spacing:0;font-size:12px}
 </style>
 </head>
 <body>
 <div class="ss-wrap">
-  <div class="ss-head"><img src="assets/logo-compact.svg" alt="PackDee"><span>Setup</span></div>
+  <div class="ss-head"><img src="assets/logo-compact.svg" alt="PackDee"><span><?= ss_h(t('install.head')) ?></span>
+    <nav class="ss-lang" aria-label="<?= ss_h(t('install.lang_label')) ?>"><?php $sl = []; foreach (i18n_lang_names() as $code => $name):
+      $sl[] = '<a href="install.php?step=' . rawurlencode($view === 'installed' ? 'check' : $view) . '&amp;lang=' . $code . '" lang="' . $code . '"' . ($code === current_lang() ? ' class="on" aria-current="true"' : '') . '>' . ss_h($name) . '</a>';
+    endforeach; echo implode(' | ', $sl); ?></nav></div>
 
   <?php if ($view !== 'installed'): ?>
   <ol class="ss-steps">
@@ -354,68 +376,68 @@ $cur   = array_search($view, array_keys($steps), true);
 
 <?php if ($view === 'check'): ?>
   <div class="card">
-    <h1>Check your server</h1>
-    <p class="ss-lead">PackDee needs PHP 8 with MySQL support. XAMPP and MAMP have everything.</p>
+    <h1><?= ss_h(t('install.check.h1')) ?></h1>
+    <p class="ss-lead"><?= ss_h(t('install.check.lead')) ?></p>
     <ul class="ss-req">
       <?php foreach ($reqs as [$label, $ok, $required, $hint]): ?>
         <li>
           <span class="mk <?= $ok ? 'ok' : ($required ? 'no' : 'warn') ?>" aria-hidden="true"><?= $ok ? '✓' : ($required ? '✗' : '!') ?></span>
-          <span><?= ss_h($label) ?><?= !$ok && !$required ? ' <em class="note">(optional)</em>' : '' ?>
+          <span><?= ss_h($label) ?><?= !$ok && !$required ? ' <em class="note">· ' . ss_h(t('common.optional')) . '</em>' : '' ?>
             <?php if (!$ok): ?><small><?= ss_h($hint) ?></small><?php endif; ?></span>
         </li>
       <?php endforeach; ?>
     </ul>
-    <p class="note">The phone camera only works over HTTPS. On this computer, <code>localhost</code> works with a webcam.</p>
+    <p class="note"><?= ss_th('install.check.https', ['localhost' => '<code>localhost</code>']) ?></p>
     <?php if ($reqsOk): ?>
-      <a class="btn primary big" href="install.php?step=db">Continue</a>
+      <a class="btn primary big" href="install.php?step=db<?= $L ?>"><?= ss_h(t('install.check.continue')) ?></a>
     <?php else: ?>
-      <p class="err">Fix the red items, then reload this page.</p>
-      <a class="btn big" href="install.php">Check again</a>
+      <p class="err"><?= ss_h(t('install.check.fix')) ?></p>
+      <a class="btn big" href="install.php?step=check<?= $L ?>"><?= ss_h(t('install.check.again')) ?></a>
     <?php endif; ?>
   </div>
 
 <?php elseif ($view === 'db'): ?>
-  <form class="card" method="post" action="install.php?step=db" autocomplete="off">
-    <h1>Connect to MySQL</h1>
-    <p class="ss-lead">Start <b>Apache</b> and <b>MySQL</b> in the XAMPP Control Panel first. The XAMPP defaults are filled in.</p>
+  <form class="card" method="post" action="install.php?step=db<?= $L ?>" autocomplete="off">
+    <h1><?= ss_h(t('install.db.h1')) ?></h1>
+    <p class="ss-lead"><?= ss_th('install.db.lead', ['apache' => '<b>Apache</b>', 'mysql' => '<b>MySQL</b>']) ?></p>
     <?php if ($err): ?><p class="err" role="alert"><?= ss_h($err) ?></p><?php endif; ?>
     <input type="hidden" name="csrf" value="<?= ss_h(ss_csrf()) ?>">
     <div class="ss-row">
-      <label>Server<input name="host" value="<?= ss_h($dbForm['host']) ?>" required autocapitalize="none" spellcheck="false"></label>
-      <label>Port<input name="port" value="<?= (int)$dbForm['port'] ?>" inputmode="numeric" required></label>
+      <label><?= ss_h(t('install.db.server')) ?><input name="host" value="<?= ss_h($dbForm['host']) ?>" required autocapitalize="none" spellcheck="false"></label>
+      <label><?= ss_h(t('install.db.port')) ?><input name="port" value="<?= (int)$dbForm['port'] ?>" inputmode="numeric" required></label>
     </div>
-    <p class="ss-hint">MAMP on a Mac: port 8889, password root.</p>
-    <label>Database name<input name="name" value="<?= ss_h($dbForm['name']) ?>" required autocapitalize="none" spellcheck="false"></label>
-    <p class="ss-hint">Created for you if it doesn’t exist.</p>
-    <label>Username<input name="user" value="<?= ss_h($dbForm['user']) ?>" required autocapitalize="none" spellcheck="false"></label>
-    <label>Password<input name="pass" type="password" value="" placeholder="Empty on XAMPP" autocomplete="new-password"></label>
+    <p class="ss-hint"><?= ss_h(t('install.db.mamp')) ?></p>
+    <label><?= ss_h(t('install.db.name')) ?><input name="name" value="<?= ss_h($dbForm['name']) ?>" required autocapitalize="none" spellcheck="false"></label>
+    <p class="ss-hint"><?= ss_h(t('install.db.name_hint')) ?></p>
+    <label><?= ss_h(t('common.username')) ?><input name="user" value="<?= ss_h($dbForm['user']) ?>" required autocapitalize="none" spellcheck="false"></label>
+    <label><?= ss_h(t('install.db.pass')) ?><input name="pass" type="password" value="" placeholder="<?= ss_h(t('install.db.pass_ph')) ?>" autocomplete="new-password"></label>
     <div class="ss-actions">
-      <button class="btn primary big" type="submit">Test &amp; continue</button>
+      <button class="btn primary big" type="submit"><?= ss_h(t('install.db.submit')) ?></button>
     </div>
   </form>
 
 <?php elseif ($view === 'admin'): ?>
-  <form class="card" method="post" action="install.php?step=admin" autocomplete="off">
-    <h1>Your shop</h1>
-    <p class="ss-lead">Connected to <code><?= ss_h($_SESSION['ss_db']['name']) ?></code>. Now the first admin.</p>
+  <form class="card" method="post" action="install.php?step=admin<?= $L ?>" autocomplete="off">
+    <h1><?= ss_h(t('install.admin.h1')) ?></h1>
+    <p class="ss-lead"><?= ss_th('install.admin.lead', ['db' => '<code>' . ss_h($_SESSION['ss_db']['name']) . '</code>']) ?></p>
     <?php if ($err): ?><p class="err" role="alert"><?= ss_h($err) ?></p><?php endif; ?>
     <input type="hidden" name="csrf" value="<?= ss_h(ss_csrf()) ?>">
-    <label>Shop name<input name="app_name" value="<?= ss_h($shopForm['app_name']) ?>" maxlength="60" required></label>
-    <label>Your name<input name="admin_name" value="<?= ss_h($shopForm['admin_name']) ?>" maxlength="80" required></label>
+    <label><?= ss_h(t('install.admin.shop')) ?><input name="app_name" value="<?= ss_h($shopForm['app_name']) ?>" maxlength="60" required></label>
+    <label><?= ss_h(t('install.admin.yourname')) ?><input name="admin_name" value="<?= ss_h($shopForm['admin_name']) ?>" maxlength="80" required></label>
     <div class="ss-row">
-      <label>Username<input name="username" value="<?= ss_h($shopForm['username']) ?>" maxlength="40" required autocapitalize="none" spellcheck="false"></label>
-      <label>PIN<input name="pin" type="password" value="<?= ss_h($shopForm['pin']) ?>" inputmode="numeric" autocomplete="new-password" pattern="\d{4,8}" maxlength="8" required></label>
+      <label><?= ss_h(t('common.username')) ?><input name="username" value="<?= ss_h($shopForm['username']) ?>" maxlength="40" required autocapitalize="none" spellcheck="false"></label>
+      <label><?= ss_h(t('common.pin')) ?><input name="pin" type="password" value="<?= ss_h($shopForm['pin']) ?>" inputmode="numeric" autocomplete="new-password" pattern="\d{4,8}" maxlength="8" required></label>
     </div>
-    <p class="ss-hint">PIN is 4–8 digits. Default 1234 — type your own or change it later in Users.</p>
-    <label>Time zone<input name="timezone" id="ssTz" value="<?= ss_h($shopForm['timezone']) ?>" list="ssTzList" required autocapitalize="none" spellcheck="false"></label>
+    <p class="ss-hint"><?= ss_h(t('install.admin.pin_hint')) ?></p>
+    <label><?= ss_h(t('install.admin.tz')) ?><input name="timezone" id="ssTz" value="<?= ss_h($shopForm['timezone']) ?>" list="ssTzList" required autocapitalize="none" spellcheck="false"></label>
     <datalist id="ssTzList"><?php foreach (timezone_identifiers_list() as $z): ?><option value="<?= ss_h($z) ?>"><?php endforeach; ?></datalist>
-    <p class="ss-hint">Sets when “today” starts. Filled in from this computer.</p>
+    <p class="ss-hint"><?= ss_h(t('install.admin.tz_hint')) ?></p>
     <label class="ss-check"><input type="checkbox" name="demo" value="1"<?= $shopForm['demo'] ? ' checked' : '' ?>>
-      <span>Load demo data<small>12 sample products with three weeks of orders, refills and history, plus a demo packer (staff / 1111). Untick for an empty shop.</small></span></label>
+      <span><?= ss_h(t('install.admin.demo')) ?><small><?= ss_h(t('install.admin.demo_hint')) ?></small></span></label>
     <div class="ss-actions">
-      <button class="btn primary big" type="submit">Install</button>
+      <button class="btn primary big" type="submit"><?= ss_h(t('install.admin.submit')) ?></button>
     </div>
-    <p class="note" style="margin:12px 0 0"><a href="install.php?step=db">← Change database</a></p>
+    <p class="note" style="margin:12px 0 0"><a href="install.php?step=db<?= $L ?>"><?= ss_h(t('install.admin.change_db')) ?></a></p>
   </form>
   <script>
     // Start from this browser's own time zone rather than the server's default.
@@ -428,26 +450,26 @@ $cur   = array_search($view, array_keys($steps), true);
 
 <?php elseif ($view === 'done'): ?>
   <div class="card">
-    <h1>All set</h1>
+    <h1><?= ss_h(t('install.done.h1')) ?></h1>
     <?php if ($done['manual']): ?>
-      <p class="err">One last step: this folder isn’t writable, so save config.php yourself.</p>
+      <p class="err"><?= ss_h(t('install.done.manual')) ?></p>
       <ol class="ss-how">
-        <li>Create a file named <code>config.php</code> in <code><?= ss_h(__DIR__) ?></code>.</li>
-        <li>Paste everything below into it and save.<?= $done['pass_placeholder'] ? ' Type your MySQL password where it says so.' : '' ?></li>
-        <li>Then open PackDee.</li>
+        <li><?= ss_th('install.done.how1', ['file' => '<code>config.php</code>', 'dir' => '<code>' . ss_h(__DIR__) . '</code>']) ?></li>
+        <li><?= ss_h(t('install.done.how2')) ?><?= $done['pass_placeholder'] ? ' ' . ss_h(t('install.done.how2_pass')) : '' ?></li>
+        <li><?= ss_h(t('install.done.how3')) ?></li>
       </ol>
       <textarea readonly onclick="this.select()"><?= ss_h($done['manual']) ?></textarea>
     <?php else: ?>
-      <p class="ss-lead"><span class="ss-ok">✓ <?= ss_h($done['app_name']) ?> is installed.</span> Sign in with:</p>
+      <p class="ss-lead"><span class="ss-ok">✓ <?= ss_h(t('install.done.ok', ['shop' => $done['app_name']])) ?></span> <?= ss_h(t('install.done.signin_with')) ?></p>
     <?php endif; ?>
     <dl class="ss-cred">
-      <dt>Username</dt><dd><code><?= ss_h($done['username']) ?></code></dd>
-      <dt>PIN</dt><dd><?= !empty($done['pin_default']) ? '<code>1234</code>' : 'The PIN you chose' ?></dd>
-      <?php if ($done['demo']): ?><dt>Demo packer</dt><dd><code>staff</code> / <code>1111</code></dd><?php endif; ?>
+      <dt><?= ss_h(t('common.username')) ?></dt><dd><code><?= ss_h($done['username']) ?></code></dd>
+      <dt><?= ss_h(t('common.pin')) ?></dt><dd><?= !empty($done['pin_default']) ? '<code>1234</code>' : ss_h(t('install.done.pin_chosen')) ?></dd>
+      <?php if ($done['demo']): ?><dt><?= ss_h(t('install.done.demo_packer')) ?></dt><dd><code>staff</code> / <code>1111</code></dd><?php endif; ?>
     </dl>
-    <a class="btn primary big" href="login.php">Open PackDee → Sign in</a>
-    <p class="note" style="margin:14px 0 6px">Change PINs any time in Users. This page now refuses to run again, so it’s safe to leave it here.</p>
-    <details><summary class="note">What setup did</summary>
+    <a class="btn primary big" href="login.php"><?= ss_h(t('install.done.open')) ?></a>
+    <p class="note" style="margin:14px 0 6px"><?= ss_h(t('install.done.note')) ?></p>
+    <details><summary class="note"><?= ss_h(t('install.done.log')) ?></summary>
       <ul class="ss-log"><?php foreach ($done['log'] as $line): ?><li><?= ss_h($line) ?></li><?php endforeach; ?></ul>
     </details>
   </div>
@@ -455,19 +477,19 @@ $cur   = array_search($view, array_keys($steps), true);
 
 <?php else: /* installed */ ?>
   <div class="card">
-    <h1>Already installed</h1>
-    <p class="ss-lead">PackDee is set up<?= !empty($existing['db_name']) ? ' with the database <code>' . ss_h($existing['db_name']) . '</code>' : '' ?>.</p>
-    <a class="btn primary big" href="login.php">Open PackDee</a>
-    <h2 style="font-size:16px;margin:22px 0 8px">Start over</h2>
+    <h1><?= ss_h(t('install.already.h1')) ?></h1>
+    <p class="ss-lead"><?= !empty($existing['db_name']) ? ss_th('install.already.lead_db', ['db' => '<code>' . ss_h($existing['db_name']) . '</code>']) : ss_h(t('install.already.lead')) ?></p>
+    <a class="btn primary big" href="login.php"><?= ss_h(t('install.already.open')) ?></a>
+    <h2 style="font-size:16px;margin:22px 0 8px"><?= ss_h(t('install.already.over')) ?></h2>
     <ol class="ss-how">
-      <li>Delete <code>config.php</code> from <code><?= ss_h(__DIR__) ?></code>.</li>
-      <li>In phpMyAdmin (<code>http://localhost/phpmyadmin</code>) open the database<?= !empty($existing['db_name']) ? ' <code>' . ss_h($existing['db_name']) . '</code>' : '' ?> → Operations → Drop the database. This deletes all its data.</li>
-      <li>Open <code>install.php</code> again.</li>
+      <li><?= ss_th('install.already.so1', ['file' => '<code>config.php</code>', 'dir' => '<code>' . ss_h(__DIR__) . '</code>']) ?></li>
+      <li><?= ss_th('install.already.so2', ['url' => '<code>http://localhost/phpmyadmin</code>', 'db' => !empty($existing['db_name']) ? '<code>' . ss_h($existing['db_name']) . '</code>' : '']) ?></li>
+      <li><?= ss_th('install.already.so3', ['file' => '<code>install.php</code>']) ?></li>
     </ol>
-    <p class="note">Upgrading to a newer version? Copy the new files over, sign in as admin and open <code>migrate.php</code> once.</p>
+    <p class="note"><?= ss_th('install.already.upgrade', ['file' => '<code>migrate.php</code>']) ?></p>
   </div>
 <?php endif; ?>
-  <p class="ss-foot">PackDee is free, by AI ดิวะ.</p>
+  <p class="ss-foot"><?= ss_h(t('install.foot')) ?></p>
 </div>
 </body>
 </html>

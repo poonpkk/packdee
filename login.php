@@ -7,7 +7,7 @@ $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ip = client_ip();
     if (login_blocked($ip)) {
-        $err = 'Too many attempts. Try again in ' . LOGIN_WINDOW_MIN . ' min.';
+        $err = t('login.locked', ['min' => LOGIN_WINDOW_MIN]);
     } else {
         $username = trim($_POST['username'] ?? '');
         $pin      = $_POST['pin'] ?? '';
@@ -22,17 +22,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         record_login_failure($ip, $username);
-        $err = 'Wrong username or PIN.';
+        $err = t('login.wrong');
     }
 }
 $cfg = config();
 ?><!doctype html>
-<html lang="en">
+<html lang="<?= e(current_lang()) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#F5F4F0">
-<title>Sign in · <?= e($cfg['app_name']) ?></title>
+<title><?= te('login.title') ?> · <?= e($cfg['app_name']) ?></title>
 <link rel="icon" href="<?= e(base_url('favicon.ico')) ?>" sizes="any">
 <link rel="icon" href="<?= e(base_url('assets/favicon.svg')) ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= e(base_url('assets/icons/apple-touch-icon.png')) ?>">
@@ -41,16 +41,16 @@ $cfg = config();
 <body>
 <div class="login-screen">
   <form class="card login" method="post" autocomplete="off">
-    <img class="brand-img" src="<?= e(base_url('assets/logo-login.svg')) ?>" alt="PackDee by AI ดิวะ" width="334" height="52">
-    <h1>Sign in</h1>
+    <img class="brand-img" src="<?= e(base_url('assets/logo-login.svg')) ?>" alt="<?= te('login.logo_alt') ?>" width="334" height="52">
+    <h1><?= te('login.title') ?></h1>
     <?php if ($err): ?><p class="err"><?= e($err) ?></p><?php endif; ?>
-    <label>Username
+    <label><?= te('common.username') ?>
       <input name="username" autocapitalize="none" autofocus required>
     </label>
-    <label>PIN
+    <label><?= te('common.pin') ?>
       <input class="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" required>
     </label>
-    <button class="btn primary big" type="submit">Sign in</button>
+    <button class="btn primary big" type="submit"><?= te('login.submit') ?></button>
   </form>
 </div>
 </body>

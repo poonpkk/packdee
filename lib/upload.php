@@ -2,6 +2,7 @@
 /** Validate + store an uploaded item photo. Returns relative path or throws. */
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/i18n.php';
 
 /**
  * @param array  $file  one entry from $_FILES
@@ -10,10 +11,10 @@ require_once __DIR__ . '/db.php';
  */
 function save_uploaded_image(array $file): string {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-        throw new RuntimeException('Upload failed (error ' . ($file['error'] ?? '?') . ').');
+        throw new RuntimeException(t('upload.err.failed', ['code' => $file['error'] ?? '?']));
     }
     if ($file['size'] > 5 * 1024 * 1024) {
-        throw new RuntimeException('Image too large (max 5 MB).');
+        throw new RuntimeException(t('upload.err.too_large'));
     }
     // Verify it is really an image, and pick the extension from its real type.
     $info = @getimagesize($file['tmp_name']);
@@ -24,18 +25,18 @@ function save_uploaded_image(array $file): string {
         IMAGETYPE_GIF  => 'gif',
     ];
     if ($info === false || !isset($allowed[$info[2]])) {
-        throw new RuntimeException('Please upload a JPG, PNG, WEBP or GIF image.');
+        throw new RuntimeException(t('upload.err.type'));
     }
     $ext = $allowed[$info[2]];
 
     $dir = __DIR__ . '/../uploads';
     if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
-    if (!is_writable($dir)) { throw new RuntimeException('Uploads folder is not writable.'); }
+    if (!is_writable($dir)) { throw new RuntimeException(t('upload.err.not_writable')); }
 
     $name = 'itm_' . bin2hex(random_bytes(6)) . '.' . $ext;
     $dest = $dir . '/' . $name;
     if (!move_uploaded_file($file['tmp_name'], $dest)) {
-        throw new RuntimeException('Could not save the uploaded file.');
+        throw new RuntimeException(t('upload.err.save'));
     }
     @chmod($dest, 0644);
     return 'uploads/' . $name;

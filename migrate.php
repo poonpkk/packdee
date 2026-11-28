@@ -17,10 +17,10 @@ header('Content-Type: text/plain; charset=utf-8');
 try {
     $log = run_migrations(db());
     $log[] = '';
-    $log[] = 'Database is up to date.';
+    $log[] = t('migrate.uptodate');
 } catch (Throwable $e) {
     http_response_code(500);
-    $log = ['ERROR: ' . $e->getMessage()];
+    $log = [t('migrate.error', ['msg' => $e->getMessage()])];
 }
 
 echo implode("\n", $log), "\n";

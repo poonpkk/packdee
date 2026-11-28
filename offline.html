@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="th">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F4F0">
-<title>Offline · PackDee</title>
+<title>ออฟไลน์ · PackDee</title>
 <style>
   :root{--ink:#1F2228;--muted:#6B7079;--paper:#F5F4F0;--card:#fff;--line:#D9D8D2}
   *{box-sizing:border-box}
@@ -22,9 +22,22 @@
 </head>
 <body>
   <div class="card">
-    <h1>Offline</h1>
-    <p>Check your connection and try again.</p>
-    <button onclick="location.reload()">Try again</button>
+    <h1 id="h">ออฟไลน์</h1>
+    <p id="p">ตรวจการเชื่อมต่อ แล้วลองอีกครั้ง</p>
+    <button id="b" onclick="location.reload()">ลองอีกครั้ง</button>
   </div>
+  <script>
+    // Static page served by the service worker: app.js remembers the shop's language.
+    (function () {
+      var l = 'th';
+      try { l = localStorage.getItem('pd_lang') || 'th'; } catch (e) {}
+      if (l !== 'en') return;
+      document.documentElement.lang = 'en';
+      document.title = 'Offline · PackDee';
+      document.getElementById('h').textContent = 'Offline';
+      document.getElementById('p').textContent = 'Check your connection and try again.';
+      document.getElementById('b').textContent = 'Try again';
+    })();
+  </script>
 </body>
 </html>

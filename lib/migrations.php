@@ -13,6 +13,8 @@
  * Only takes a PDO, so the installer can run it before config.php exists.
  */
 
+require_once __DIR__ . '/i18n.php';   // t() for the log lines
+
 function col_exists(PDO $pdo, string $table, string $col): bool {
     $s = $pdo->prepare(
         'SELECT COUNT(*) FROM information_schema.columns
@@ -225,8 +227,8 @@ function run_migrations(PDO $pdo): array {
         if (in_array($version, $done, true)) continue;
         $fn($pdo);
         $stamp->execute([$version]);
-        $log[] = sprintf('Applied #%d: %s', $version, $label);
+        $log[] = t('migrate.applied', ['v' => $version, 'label' => $label]);
     }
-    if (!$log) $log[] = 'Schema already up to date.';
+    if (!$log) $log[] = t('migrate.uptodate_schema');
     return $log;
 }
