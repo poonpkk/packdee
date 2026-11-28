@@ -19,6 +19,7 @@ if (!is_file(__DIR__ . '/../config.php')) {
 }
 
 require_once __DIR__ . '/../lib/db.php';
+require_once __DIR__ . '/../lib/auth.php';   // get_setting(): the demo follows the shop's language
 require_once __DIR__ . '/../lib/migrations.php';
 require_once __DIR__ . '/../lib/demo.php';
 
