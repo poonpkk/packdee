@@ -93,10 +93,11 @@ function header_html(string $title, string $active = '', ?string $back = null, a
     // itself to exactly one screen — see .pk-page in app.css.
     $bodyClass = trim((string)($opts['body_class'] ?? ''));
     $cfg = config();
+    $pageLang = current_lang();   // before any output: a down database must not cut the page mid-tag
     $u = current_user();
     $links = $u ? nav_links($u) : [];
     ?><!doctype html>
-<html lang="<?= e(current_lang()) ?>">
+<html lang="<?= e($pageLang) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">

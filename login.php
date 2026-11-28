@@ -26,8 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $cfg = config();
+$pageLang = current_lang();
 ?><!doctype html>
-<html lang="<?= e(current_lang()) ?>">
+<html lang="<?= e($pageLang) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">

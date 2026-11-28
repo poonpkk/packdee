@@ -56,10 +56,13 @@ function db(): PDO {
             // Log the real reason for the operator; never expose DB/host details to visitors.
             error_log('PackDee DB connection failed: ' . $e->getMessage());
             http_response_code(500);
-            // Bilingual and hard-coded: the language setting itself lives in this database.
+            // The language setting lives in this database, so say it in both languages.
+            // PACKDEE_DB_DOWN makes current_lang() skip get_setting() (no recursion into db()).
+            if (!defined('PACKDEE_DB_DOWN')) define('PACKDEE_DB_DOWN', true);
+            require_once __DIR__ . '/i18n.php';
             header('Content-Type: text/plain; charset=utf-8');
-            exit("เชื่อมต่อฐานข้อมูลไม่ได้ เปิด MySQL แล้วหรือยัง ตรวจข้อมูลใน config.php
-Database connection failed. Is MySQL running? Check the details in config.php.");
+            exit(t('db.down') . "
+" . (i18n_dict('en')['db.down'] ?? ''));
         }
     }
     return $pdo;

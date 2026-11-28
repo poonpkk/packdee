@@ -7,6 +7,7 @@ require_login();
 $log = [
     ['1.1.0', '2026-11-28', [
         'en' => [
+            'The app is now in Thai by default, with an English switch in Settings',
             'New camera scanner on Pack, Check, Count and the Orders and History scan button: faster, and reads labels that are slightly blurry or further away',
             'Only the code inside the viewfinder is read, so a code next to it is never picked up by mistake',
             'Camera: 1× / 2× zoom and a light button, on phones that support them',
@@ -20,6 +21,7 @@ $log = [
             'Orders and History still show Single or Group for each parcel',
         ],
         'th' => [
+            'แอปเป็นภาษาไทยโดยค่าเริ่มต้น และสลับเป็น English ได้ในตั้งค่า',
             'สแกนเนอร์กล้องใหม่ในหน้าแพ็ค เช็ก นับกล่อง และปุ่มสแกนในออเดอร์และประวัติ: เร็วขึ้น อ่านป้ายที่เบลอเล็กน้อยหรืออยู่ไกลได้',
             'อ่านเฉพาะโค้ดที่อยู่ในกรอบ โค้ดที่วางอยู่ข้าง ๆ จะไม่ถูกอ่านผิด',
             'กล้อง: ซูม 1× / 2× และปุ่มเปิดไฟ บนมือถือที่รองรับ',

@@ -33,6 +33,7 @@ function current_lang(): string {
         $c = (string)($_COOKIE[I18N_COOKIE] ?? '');
         return $lang = in_array($c, I18N_LANGS, true) ? $c : I18N_DEFAULT;
     }
+    if (defined('PACKDEE_DB_DOWN')) return $lang = I18N_DEFAULT;
     $v = function_exists('get_setting') ? (string)get_setting('lang', I18N_DEFAULT) : I18N_DEFAULT;
     return $lang = in_array($v, I18N_LANGS, true) ? $v : I18N_DEFAULT;
 }

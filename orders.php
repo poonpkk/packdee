@@ -189,7 +189,7 @@ header_html(t('nav.orders'), 'orders', base_url('index.php'), ['i18n' => ['js.or
           <?php if (!empty($o['slip_image'])): ?>
             <a class="od-lbl" href="<?= e(base_url($o['slip_image'])) ?>" target="_blank"><?= icon('image') ?> <?= te('orders.label') ?></a>
           <?php endif; ?>
-          <span class="od-when"><?= e(substr((string)$when, 5, 11)) ?></span>
+          <span class="od-when"><?= e(tdate('j M H:i', strtotime((string)$when) ?: null)) ?></span>
         </div>
         <div class="od-lines">
           <?php foreach ($o['lines'] as $l): ?>

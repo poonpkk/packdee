@@ -233,6 +233,7 @@ return [
     'demo.log.items' => 'Added {items} demo items in {locs} locations.',
     'demo.log.history' => 'Added {days} days of history: {parcels} parcels, {picks} picks, {restocks} restocks, {moves} moves, {adjust} adjustments.',
     'demo.err.has_items' => 'There are already items in this database, so the demo was not added.',
+    'db.down' => 'Database connection failed. Is MySQL running? Check the details in config.php.',
     'login.title' => 'Sign in',
     'login.submit' => 'Sign in',
     'login.locked' => 'Too many attempts. Try again in {min} min.',
