@@ -267,7 +267,7 @@ if ($view === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // so a failed demo seed leaves an empty database that can simply be retried.
             $pdo->beginTransaction();
             try {
-                if (seed_pick_sources($pdo)) $log[] = t('demo.log.sources');
+                if (seed_pick_sources($pdo)) $log[] = t('demo.log.sources', ['manual' => manual_source_label()]);
                 $adminId = create_app_user($pdo, $f['admin_name'], $f['username'], $f['pin'], 'admin');
                 $log[] = t('install.log.admin', ['user' => $f['username']]);
                 if ($f['demo']) {

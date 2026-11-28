@@ -228,7 +228,7 @@ return [
     'migrate.uptodate_schema' => 'Schema already up to date.',
     'migrate.uptodate' => 'Database is up to date.',
     'migrate.error' => 'ERROR: {msg}',
-    'demo.log.sources' => 'Added order sources: TikTok, Shopee, Manual.',
+    'demo.log.sources' => 'Added order sources: TikTok, Shopee, {manual}.',
     'demo.log.packer' => 'Added a demo packer: staff / PIN 1111.',
     'demo.log.items' => 'Added {items} demo items in {locs} locations.',
     'demo.log.history' => 'Added {days} days of history: {parcels} parcels, {picks} picks, {restocks} restocks, {moves} moves, {adjust} adjustments.',

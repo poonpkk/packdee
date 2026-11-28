@@ -16,14 +16,19 @@
 
 require_once __DIR__ . '/i18n.php';   // t() for the log lines shown by the setup wizard
 
+/** The label of the no-label order source in a new shop, in the shop's language. */
+function manual_source_label(?string $lang = null): string {
+    return ($lang ?? current_lang()) === 'th' ? 'ขายเอง' : 'Manual';
+}
+
 /** Order channels every install starts with. Returns false if there were some already. */
-function seed_pick_sources(PDO $pdo): bool {
+function seed_pick_sources(PDO $pdo, ?string $lang = null): bool {
     if ((int)$pdo->query('SELECT COUNT(*) FROM pick_sources')->fetchColumn() > 0) return false;
     $ps = $pdo->prepare('INSERT INTO pick_sources (label, color, icon_path, prompt_note, require_tracking, is_default, sort_order)
                          VALUES (?,?,?,?,?,?,?)');
     $ps->execute(['TikTok', '#010101', 'assets/src-tiktok.png', 0, 1, 1, 1]);
     $ps->execute(['Shopee', '#EE4D2D', 'assets/src-shopee.png', 0, 1, 0, 2]);
-    $ps->execute(['Manual', '#4b5563', 'assets/src-manual.png', 1, 0, 0, 3]);
+    $ps->execute([manual_source_label($lang), '#4b5563', 'assets/src-manual.png', 1, 0, 0, 3]);
     return true;
 }
 
@@ -86,7 +91,10 @@ function seed_demo_data(PDO $pdo, array $admin): array {
     if ($own) $pdo->beginTransaction();
     try {
         $msgs = [];
-        if (seed_pick_sources($pdo)) $msgs[] = t('demo.log.sources');
+        if (seed_pick_sources($pdo)) $msgs[] = t('demo.log.sources', ['manual' => manual_source_label()]);
+        // The shop's own no-label source (found by require_tracking, so a renamed one still works).
+        $manualSrc = (string)($pdo->query('SELECT label FROM pick_sources WHERE require_tracking = 0 AND active = 1
+                                           ORDER BY sort_order, id LIMIT 1')->fetchColumn() ?: manual_source_label());
 
         // --- People -----------------------------------------------------------
         $pdo->prepare('UPDATE users SET created_at = ? WHERE id = ?')->execute([$fmt($begin), (int)$admin['id']]);
@@ -218,8 +226,8 @@ function seed_demo_data(PDO $pdo, array $admin): array {
         $RACK_TARGET = 24; $RACK_LOW = 10;
 
         $tracks = [];
-        $mkTracking = function (string $source) use (&$tracks): ?string {
-            if ($source === 'Manual') return null;
+        $mkTracking = function (string $source) use (&$tracks, $manualSrc): ?string {
+            if ($source === $manualSrc) return null;
             do {
                 $n = $source === 'TikTok' ? 'TTS' . mt_rand(100000, 999999) . mt_rand(100000, 999999)
                                           : 'SPX' . mt_rand(100000, 999999) . mt_rand(100000, 999999);
@@ -227,7 +235,9 @@ function seed_demo_data(PDO $pdo, array $admin): array {
             $tracks[$n] = true;
             return $n;
         };
-        $manualNotes = ['Walk-in', 'Instagram DM', 'Phone order', 'Pop-up market'];
+        $manualNotes = current_lang() === 'th'
+            ? ['หน้าร้าน', 'ทักไอจี', 'สั่งทางโทรศัพท์', 'ออกบูธ']
+            : ['Walk-in', 'Instagram DM', 'Phone order', 'Pop-up market'];
 
         $returnFrom = null; $cancelledOrder = null;
 
@@ -289,9 +299,9 @@ function seed_demo_data(PDO $pdo, array $admin): array {
             if ($hasWindow) foreach ($times as $pi => $f) {
                 $schedule((int)($winStart + $f * ($winEnd - $winStart)), function (int $t) use (
                     $pi, $d, &$S, &$orders, &$returnFrom, &$cancelledOrder, $rnd, $weight, $noRefill, $refill, $pack, $log,
-                    $schedule, $mkTracking, $manualNotes, $staffU, $adminU, $RACK_TARGET, $pdo, $fmt) {
+                    $schedule, $mkTracking, $manualNotes, $manualSrc, $staffU, $adminU, $RACK_TARGET, $pdo, $fmt) {
                     $r = $rnd();
-                    $source = $r < 0.55 ? 'TikTok' : ($r < 0.9 ? 'Shopee' : 'Manual');
+                    $source = $r < 0.55 ? 'TikTok' : ($r < 0.9 ? 'Shopee' : $manualSrc);
                     $nLines = $rnd() < 0.75 ? 1 : 2;
                     $user   = $rnd() < 0.7 ? $staffU : $adminU;
                     $lines  = [];
@@ -317,11 +327,11 @@ function seed_demo_data(PDO $pdo, array $admin): array {
                     foreach ($lines as $sku => $q) {
                         if ($S[$sku]['locs'][$S[$sku]['rack']]['qty'] < $q) $refill($sku, $RACK_TARGET, $user, $t - 90);
                     }
-                    $note = $source === 'Manual' ? $manualNotes[mt_rand(0, count($manualNotes) - 1)] : '';
+                    $note = $source === $manualSrc ? $manualNotes[mt_rand(0, count($manualNotes) - 1)] : '';
                     $oid = $pack($user, $source, $mkTracking($source), $lines, $note, $t);
 
                     // One parcel a customer sends back later, one order cancelled before it left.
-                    if ($d === 12 && $returnFrom === null && $source !== 'Manual') $returnFrom = $oid;
+                    if ($d === 12 && $returnFrom === null && $source !== $manualSrc) $returnFrom = $oid;
                     if ($d === 7 && $pi === 2 && $cancelledOrder === null) {
                         $cancelledOrder = $oid;
                         $schedule($t + 18 * 60, function (int $tc) use ($oid, $user, &$orders, &$S, $log, $pdo, $fmt) {

@@ -228,7 +228,7 @@ return [
     'migrate.uptodate_schema' => 'โครงสร้างฐานข้อมูลเป็นปัจจุบันแล้ว',
     'migrate.uptodate' => 'ฐานข้อมูลเป็นรุ่นล่าสุดแล้ว',
     'migrate.error' => 'ผิดพลาด: {msg}',
-    'demo.log.sources' => 'เพิ่มช่องทางขาย TikTok, Shopee, Manual',
+    'demo.log.sources' => 'เพิ่มช่องทางขาย TikTok, Shopee, {manual}',
     'demo.log.packer' => 'เพิ่มพนักงานแพ็คตัวอย่าง: staff / PIN 1111',
     'demo.log.items' => 'เพิ่มสินค้าตัวอย่าง {items} รายการ ใน {locs} ที่วาง',
     'demo.log.history' => 'เพิ่มประวัติ {days} วัน: พัสดุ {parcels} กล่อง · ตัดสต็อก {picks} ครั้ง · รับของเข้า {restocks} ครั้ง · ย้ายสต็อก {moves} ครั้ง · ปรับยอด {adjust} ครั้ง',

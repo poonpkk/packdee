@@ -129,7 +129,7 @@ try {
             // for, because the stock is coming off the shelf in this same transaction.
             $pdo->prepare("INSERT INTO orders (source, tracking, bin, status, note, user_id, user_name, slip_image, packed_at)
                            VALUES (?,?,NULL,'packed',?,?,?,?,NOW())")
-                ->execute([($source ?: 'Manual'), $tracking, mb_substr($note ?: 'Direct pick', 0, 160),
+                ->execute([($source !== '' ? $source : (string)($pdo->query('SELECT label FROM pick_sources WHERE require_tracking = 0 ORDER BY sort_order, id LIMIT 1')->fetchColumn() ?: 'Manual')), $tracking, mb_substr($note ?: 'Direct pick', 0, 160),
                            $u['id'], $u['name'], $slip]);
             $orderId = (int)$pdo->lastInsertId();
         }
