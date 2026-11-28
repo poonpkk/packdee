@@ -39,21 +39,21 @@ if ($totals) {
 }
 uasort($totals, fn($a, $b) => strcasecmp($a['loc'] ?? '', $b['loc'] ?? '') ?: strcasecmp($a['name'], $b['name']));
 
-header_html('Pick list', 'orders', base_url('orders.php'));
+header_html(t('picklist.title'), 'orders', base_url('orders.php'));
 ?>
 <div class="bar">
-  <h1>Pick list</h1>
+  <h1><?= te('picklist.title') ?></h1>
   <div class="row">
-    <a class="btn primary" href="<?= e(base_url('pack.php')) ?>">Pack</a>
+    <a class="btn primary" href="<?= e(base_url('pack.php')) ?>"><?= te('nav.pack') ?></a>
   </div>
 </div>
 
 <?php if (!$orders): ?>
-  <p class="note">Nothing to pick.</p>
+  <p class="note"><?= te('picklist.empty') ?></p>
 <?php else: ?>
 
-  <p class="note"><?= count($orders) ?> order<?= count($orders) === 1 ? '' : 's' ?> ·
-     <?= array_sum(array_column($totals, 'need')) ?> unit<?= array_sum(array_column($totals, 'need')) === 1 ? '' : 's' ?> to collect</p>
+  <p class="note"><?= te('picklist.orders', ['n' => count($orders)]) ?> ·
+     <?= te('picklist.to_collect', ['n' => array_sum(array_column($totals, 'need'))]) ?></p>
 
   <div class="picklist">
     <?php foreach ($totals as $t):
@@ -64,9 +64,9 @@ header_html('Pick list', 'orders', base_url('orders.php'));
           <div class="pl-name"><?= e($t['name']) ?></div>
           <div class="pl-loc"><?= e($t['loc'] ?: '—') ?>
             <?php if ($short): ?>
-              <strong class="pl-short">only <?= (int)($t['loc_qty'] ?? 0) ?> on the rack</strong>
+              <strong class="pl-short"><?= te('picklist.only', ['n' => (int)($t['loc_qty'] ?? 0)]) ?></strong>
             <?php else: ?>
-              <span class="pl-have">· <?= (int)($t['loc_qty'] ?? 0) ?> there</span>
+              <span class="pl-have">· <?= te('picklist.there', ['n' => (int)($t['loc_qty'] ?? 0)]) ?></span>
             <?php endif; ?>
           </div>
         </div>
@@ -74,7 +74,7 @@ header_html('Pick list', 'orders', base_url('orders.php'));
     <?php endforeach; ?>
   </div>
 
-  <div class="section-h"><h2>Then sort into bins</h2></div>
+  <div class="section-h"><h2><?= te('picklist.bins') ?></h2></div>
   <div class="binlist">
     <?php foreach ($orders as $o): ?>
       <div class="bl-row">

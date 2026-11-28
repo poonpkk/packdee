@@ -11,17 +11,17 @@
 require_once __DIR__ . '/../lib/orders.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.order.post_only')], 405);
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.order.session')], 403);
 
 $orderId   = (int)($body['order_id'] ?? 0);
 $condition = (string)($body['condition'] ?? '');
 $label     = trim((string)($body['location'] ?? ''));
 
-if ($orderId <= 0) json_out(['ok' => false, 'error' => 'Invalid order.'], 400);
+if ($orderId <= 0) json_out(['ok' => false, 'error' => t('api.order.invalid')], 400);
 if (!in_array($condition, ['sealed', 'damaged', 'used'], true)) {
-    json_out(['ok' => false, 'error' => 'Choose a condition.'], 422);
+    json_out(['ok' => false, 'error' => t('api.order.choose_condition')], 422);
 }
 // '' = back where each line was packed from (the default until Settings names a returns location).
 
@@ -32,14 +32,14 @@ try {
     $st = $pdo->prepare('SELECT * FROM orders WHERE id = ? FOR UPDATE');
     $st->execute([$orderId]);
     $order = $st->fetch();
-    if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'Order not found.'], 404); }
+    if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.not_found')], 404); }
     if (($order['ship_status'] ?? null) === 'returned') {
         $pdo->rollBack();
-        json_out(['ok' => false, 'error' => 'Already returned.'], 409);
+        json_out(['ok' => false, 'error' => t('api.order.already_returned')], 409);
     }
     if ($order['status'] !== 'packed') {
         $pdo->rollBack();
-        json_out(['ok' => false, 'error' => 'Only packed parcels can be returned.'], 409);
+        json_out(['ok' => false, 'error' => t('api.order.return_packed_only')], 409);
     }
 
     $ref = order_ref($order);
@@ -107,5 +107,5 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('order_return ' . $orderId . ': ' . $e->getMessage());
-    json_out(['ok' => false, 'error' => 'Something went wrong. Try again.'], 500);
+    json_out(['ok' => false, 'error' => t('common.err.generic')], 500);
 }

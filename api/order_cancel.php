@@ -11,13 +11,13 @@
 require_once __DIR__ . '/../lib/orders.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.order.post_only')], 405);
 
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.order.session')], 403);
 
 $orderId = (int)($body['order_id'] ?? 0);
-if ($orderId <= 0) json_out(['ok' => false, 'error' => 'Invalid order.'], 400);
+if ($orderId <= 0) json_out(['ok' => false, 'error' => t('api.order.invalid')], 400);
 // Default is to return the stock — the common case is a cancellation before the
 // parcel leaves. Only an explicit 0 keeps it deducted.
 $returnStock = !isset($body['return_stock']) || (string)$body['return_stock'] !== '0';
@@ -32,7 +32,7 @@ try {
     $st = $pdo->prepare('SELECT * FROM orders WHERE id = ? FOR UPDATE');
     $st->execute([$orderId]);
     $order = $st->fetch();
-    if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'Order not found.'], 404); }
+    if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.not_found')], 404); }
     if ($order['status'] === 'cancelled') { $pdo->rollBack(); json_out(['ok' => true, 'already' => true]); }
 
     // A returned parcel's stock is already back on a shelf; cancelling would add it
@@ -40,7 +40,7 @@ try {
     if (($order['ship_status'] ?? null) === 'returned') {
         $pdo->rollBack();
         json_out(['ok' => false, 'reason' => 'returned',
-                  'error' => 'Already returned.'], 409);
+                  'error' => t('api.order.already_returned')], 409);
     }
 
     $wasPacked = ($order['status'] === 'packed');
@@ -121,5 +121,5 @@ try {
               'stock_returned' => $wasPacked && $returnStock]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    json_out(['ok' => false, 'error' => 'Something went wrong. Try again.'], 500);
+    json_out(['ok' => false, 'error' => t('common.err.generic')], 500);
 }

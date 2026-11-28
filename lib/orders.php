@@ -78,7 +78,7 @@ function order_progress(array $order): array {
     return ['packed' => $packed, 'total' => $total, 'done' => $total > 0 && $packed >= $total];
 }
 
-/** Human reference used in movement notes and on screen. */
+/** Reference stored in movement notes (stays English: History parses it). On screen use t('ord.ref'). */
 function order_ref(array $order): string {
     // Each parcel is scanned as it is packed, so there is no bin to refer to and
     // history shouldn't imply one.
@@ -101,10 +101,10 @@ function order_display_status(array $o): string {
 /** Labels for the display statuses. */
 function order_status_labels(): array {
     return [
-        'packing'   => 'Unconfirmed',
-        'packed'    => 'Packed',
-        'returned'  => 'Returned',
-        'cancelled' => 'Cancelled',
+        'packing'   => t('ord.status.packing'),
+        'packed'    => t('status.packed'),
+        'returned'  => t('status.returned'),
+        'cancelled' => t('status.cancelled'),
     ];
 }
 
@@ -197,8 +197,8 @@ function tracking_in_use(?string $tracking, int $exceptOrderId = 0, int $exceptM
                 // the headline says it rather than leaving it to be worked out.
                 'stock_moved' => $packed,
                 'message'  => $packed
-                    ? 'Packed as Order #' . (int)$o['id'] . '.'
-                    : 'In Order #' . (int)$o['id'] . ', not yet confirmed.',
+                    ? t('ord.dup.packed_as', ['id' => (int)$o['id']])
+                    : t('ord.dup.in_order', ['id' => (int)$o['id']]),
             ];
         }
     }
@@ -224,13 +224,13 @@ function tracking_in_use(?string $tracking, int $exceptOrderId = 0, int $exceptM
             'tracking' => $tracking,
             'order_id' => null,
             'status'   => 'picked',
-            'status_label' => 'Picked',
+            'status_label' => t('ord.status.picked'),
             'when'     => $m['created_at'],
             'who'      => $m['user_name'],
             'source'   => $m['source'],
             'summary'  => abs((int)$m['delta']) . ' × ' . $m['item_name'],
             'stock_moved' => true,
-            'message'  => 'Already packed.',
+            'message'  => t('ord.dup.already'),
         ];
     }
     return null;
@@ -303,14 +303,14 @@ function pack_parcel(PDO $pdo, array $u, ?string $tracking, array $rawLines, str
     $lines = [];
     foreach ($rawLines as $l) {
         $iid = (int)($l['item_id'] ?? 0); $q = (int)($l['qty'] ?? 0); $lid = (int)($l['location_id'] ?? 0);
-        if ($iid <= 0 || $q <= 0) return $fail(400, 'empty', 'Add an item first.');
-        if ($lid <= 0)            return $fail(422, 'location', 'No location to pack from. Reload.');
+        if ($iid <= 0 || $q <= 0) return $fail(400, 'empty', t('ord.err.empty'));
+        if ($lid <= 0)            return $fail(422, 'location', t('ord.err.no_location'));
         if (isset($lines[$iid]) && $lines[$iid]['location_id'] !== $lid) {
-            return $fail(422, 'location', 'One location per item. Reload.');
+            return $fail(422, 'location', t('ord.err.one_location'));
         }
         $lines[$iid] = ['item_id' => $iid, 'qty' => ($lines[$iid]['qty'] ?? 0) + $q, 'location_id' => $lid];
     }
-    if (!$lines) return $fail(400, 'empty', 'Add an item first.');
+    if (!$lines) return $fail(400, 'empty', t('ord.err.empty'));
     ksort($lines);
     // Orders and History call a one-item parcel Single and a mixed one Group. Before 1.1
     // the screen's Single/Group switch said which; now there is one box, so the parcel does.
@@ -319,15 +319,15 @@ function pack_parcel(PDO $pdo, array $u, ?string $tracking, array $rawLines, str
     $ss = $pdo->prepare('SELECT label, require_tracking FROM pick_sources WHERE label = ? AND active = 1');
     $ss->execute([$source]);
     $src = $ss->fetch();
-    if (!$src) return $fail(422, 'source', 'Choose a source.');
+    if (!$src) return $fail(422, 'source', t('ord.err.source'));
 
     if ($tracking === null && (int)$src['require_tracking'] === 1) {
-        return $fail(422, 'needs_label', $src['label'] . ' needs a shipping label. Scan it or type the number.');
+        return $fail(422, 'needs_label', t('ord.err.needs_label', ['source' => $src['label']]));
     }
-    if ($tracking !== null && mb_strlen($tracking) > 80) return $fail(422, 'rack', 'Not a shipping label.');
+    if ($tracking !== null && mb_strlen($tracking) > 80) return $fail(422, 'rack', t('ord.err.not_label'));
     // A rack QR is not a parcel (see is_rack_code — one such mis-scan once made a rack unpickable).
     if ($tracking !== null && is_rack_code($tracking)) {
-        return $fail(422, 'rack', 'That’s a rack label. Scan the shipping label.');
+        return $fail(422, 'rack', t('ord.err.rack'));
     }
 
     $pdo->beginTransaction();
@@ -344,7 +344,7 @@ function pack_parcel(PDO $pdo, array $u, ?string $tracking, array $rawLines, str
             $ik->execute([$iid]);
             if (!($items[$iid] = $ik->fetch())) {
                 $pdo->rollBack();
-                return $fail(404, 'item', 'An item is no longer available. Reload.');
+                return $fail(404, 'item', t('ord.err.item_gone'));
             }
         }
         $ls = $pdo->prepare('SELECT id, label, qty FROM item_locations WHERE id = ? AND item_id = ? AND active = 1 FOR UPDATE');
@@ -354,11 +354,11 @@ function pack_parcel(PDO $pdo, array $u, ?string $tracking, array $rawLines, str
             $loc = $ls->fetch();
             if (!$loc) {
                 $pdo->rollBack();
-                return $fail(409, 'location', $items[$iid]['name'] . ' moved. Reload to continue.');
+                return $fail(409, 'location', t('ord.err.moved', ['name' => $items[$iid]['name']]));
             }
             if ((int)$loc['qty'] < $l['qty']) {
                 $pdo->rollBack();
-                return $fail(409, 'short', 'Not enough ' . $items[$iid]['name'] . ': need ' . $l['qty'] . ', have ' . (int)$loc['qty'] . '.',
+                return $fail(409, 'short', t('ord.err.short', ['name' => $items[$iid]['name'], 'need' => $l['qty'], 'have' => (int)$loc['qty']]),
                              ['short' => ['item_id' => $iid, 'name' => $items[$iid]['name'], 'location_id' => (int)$loc['id'],
                                           'label' => $loc['label'], 'have' => (int)$loc['qty'], 'need' => $l['qty']]]);
             }
@@ -443,4 +443,45 @@ function open_order_qty(int $itemId): int {
                          WHERE oi.item_id = ? AND o.status IN ('open','packing')");
     $st->execute([$itemId]);
     return (int)$st->fetchColumn();
+}
+
+/**
+ * Stock-change reasons the app writes into movements.source ('Moved', 'Initial stock',
+ * the Adjust stock reasons). Stored in English; shown in the shop's language.
+ */
+function stock_reason_keys(): array {
+    return [
+        'Moved' => 'moved', 'Initial stock' => 'initial',
+        'New stock arrived' => 'new_stock', 'Customer return' => 'customer_return', 'Returned from loan' => 'loan_back',
+        'Miscount' => 'miscount', 'Other' => 'other', 'Damaged' => 'damaged', 'Expired' => 'expired',
+        'Lost / missing' => 'lost', 'Sample / giveaway' => 'sample', 'Lent out' => 'lent',
+    ];
+}
+
+/** A movement's source for display: order sources as they are, app reasons translated. */
+function movement_source_label(?string $source): string {
+    $k = stock_reason_keys()[(string)$source] ?? null;
+    return $k ? t('ord.reason.' . $k) : (string)$source;
+}
+
+/** A movement type (pick, restock, adjust, move, refill, count) for display. */
+function movement_type_label(?string $type): string {
+    return in_array($type, ['pick', 'restock', 'adjust', 'move', 'refill', 'count'], true) ? t('ord.type.' . $type) : (string)$type;
+}
+
+/**
+ * A stored order/movement note in the shop's language. Notes are written in English
+ * ("Pack (Group)", "Order #12 cancelled — returned") and stay that way in the database;
+ * only the app's own wording is translated here, anything typed by a person is kept.
+ */
+function order_note_label(?string $note): string {
+    $n = note_label($note);   // "Pack (Group)" → "Group", "Order #12 (Pack)" → "Order #12"
+    $n = preg_replace_callback('/^(Single|Group)(?= · |$)/', fn($m) => t('status.' . strtolower($m[1])), $n);
+    $ref = fn($m) => t('ord.ref', ['id' => $m[1]]);
+    $n = preg_replace_callback('/^Order #(\d+) cancelled — returned/', fn($m) => t('ord.note.cancelled', ['ref' => $ref($m)]), $n);
+    $n = preg_replace_callback('/^Order #(\d+) undone — back on the shelf/', fn($m) => t('ord.note.undone', ['ref' => $ref($m)]), $n);
+    $n = preg_replace_callback('/^Order #(\d+) returned — (sealed|damaged|used)/',
+        fn($m) => t('ord.note.returned', ['ref' => $ref($m), 'cond' => t('orders.cond.' . $m[2])]), $n);
+    $n = preg_replace_callback('/^Order #(\d+)(?= · |$)/', $ref, $n);
+    return (string)$n;
 }

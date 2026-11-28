@@ -18,6 +18,7 @@
  *      across them. This is the one that finds the rack-to-rack drift.
  */
 require_once __DIR__ . '/../lib/layout.php';
+require_once __DIR__ . '/../lib/orders.php';
 require_admin();
 
 // ---- A: item total vs the sum of its locations -----------------------------
@@ -103,22 +104,22 @@ if ($multi) {
 
 $clean = !$driftTotals && !$driftLast && !$chain;
 
-header_html('Stock audit', 'audit', base_url('admin/index.php'));
+header_html(t('audit.title'), 'audit', base_url('admin/index.php'));
 ?>
-<div class="bar"><h1>Stock audit</h1></div>
-<p class="note">Read-only. Matching + and − across two shelves is a mis-scan, not missing stock.</p>
+<div class="bar"><h1><?= te('audit.title') ?></h1></div>
+<p class="note"><?= te('audit.lead') ?></p>
 
 <?php if ($clean): ?>
-  <p class="result ok">All good.</p>
+  <p class="result ok"><?= te('audit.all_good') ?></p>
 <?php endif; ?>
 
-<div class="section-h"><h2>Item total vs locations</h2>
-  <span class="note"><?= count($driftTotals) ?> problem<?= count($driftTotals) === 1 ? '' : 's' ?></span></div>
+<div class="section-h"><h2><?= te('audit.a_title') ?></h2>
+  <span class="note"><?= te('audit.problems', ['n' => count($driftTotals)]) ?></span></div>
 <?php if (!$driftTotals): ?>
-  <p class="hint">All match.</p>
+  <p class="hint"><?= te('audit.all_match') ?></p>
 <?php else: ?>
   <div class="scrollx"><table class="an-table">
-    <tr><th>SKU</th><th>Item</th><th>Total</th><th>Locations add to</th><th>Out by</th></tr>
+    <tr><th>SKU</th><th><?= te('common.item') ?></th><th><?= te('audit.total') ?></th><th><?= te('audit.loc_sum') ?></th><th><?= te('audit.out_by') ?></th></tr>
     <?php foreach ($driftTotals as $r): ?>
       <tr><td><?= e($r['sku']) ?></td><td><?= e($r['name']) ?></td>
           <td><?= (int)$r['total'] ?></td><td><?= (int)$r['loc_sum'] ?></td>
@@ -127,52 +128,52 @@ header_html('Stock audit', 'audit', base_url('admin/index.php'));
   </table></div>
 <?php endif; ?>
 
-<div class="section-h"><h2>Unrecorded changes</h2>
-  <span class="note"><?= count($driftLast) ?> problem<?= count($driftLast) === 1 ? '' : 's' ?></span></div>
+<div class="section-h"><h2><?= te('audit.b_title') ?></h2>
+  <span class="note"><?= te('audit.problems', ['n' => count($driftLast)]) ?></span></div>
 <?php if (!$driftLast): ?>
-  <p class="hint">All match.</p>
+  <p class="hint"><?= te('audit.all_match') ?></p>
 <?php else: ?>
   <div class="scrollx"><table class="an-table">
-    <tr><th>SKU</th><th>Item</th><th>Stock now</th><th>Last record</th><th>Out by</th><th>Last change</th></tr>
+    <tr><th>SKU</th><th><?= te('common.item') ?></th><th><?= te('audit.stock_now') ?></th><th><?= te('audit.last_record') ?></th><th><?= te('audit.out_by') ?></th><th><?= te('audit.last_change') ?></th></tr>
     <?php foreach ($driftLast as $r): ?>
       <tr><td><?= e($r['sku']) ?></td><td><?= e($r['name']) ?></td>
           <td><?= (int)$r['total'] ?></td><td><?= (int)$r['qty_after'] ?></td>
           <td><b><?= (int)$r['total'] - (int)$r['qty_after'] ?></b></td>
           <td class="note"><?= e(substr((string)$r['created_at'], 0, 16)) ?> ·
-              <?= e($r['type']) ?> · <?= e($r['user_name'] ?? '—') ?></td></tr>
+              <?= e(movement_type_label($r['type'])) ?> · <?= e($r['user_name'] ?? '—') ?></td></tr>
     <?php endforeach; ?>
   </table></div>
 <?php endif; ?>
 
-<div class="section-h"><h2>Gaps in history</h2>
-  <span class="note"><?= count($chain) ?> break<?= count($chain) === 1 ? '' : 's' ?></span></div>
+<div class="section-h"><h2><?= te('audit.c_title') ?></h2>
+  <span class="note"><?= te('audit.breaks', ['n' => count($chain)]) ?></span></div>
 <?php if (!$chain): ?>
-  <p class="hint">All match.</p>
+  <p class="hint"><?= te('audit.all_match') ?></p>
 <?php else: ?>
   <div class="scrollx"><table class="an-table">
-    <tr><th>When</th><th>SKU</th><th>Type</th><th>Change</th><th>Expected</th><th>Recorded</th><th>Gap</th><th>By</th></tr>
+    <tr><th><?= te('common.when') ?></th><th>SKU</th><th><?= te('audit.type') ?></th><th><?= te('history.change') ?></th><th><?= te('audit.expected') ?></th><th><?= te('audit.recorded') ?></th><th><?= te('audit.gap') ?></th><th><?= te('audit.by') ?></th></tr>
     <?php foreach (array_slice($chain, 0, 100) as $r): ?>
       <tr><td class="note"><?= e(substr((string)$r['created_at'], 0, 16)) ?></td>
-          <td><?= e($r['sku']) ?></td><td><?= e($r['type']) ?></td>
+          <td><?= e($r['sku']) ?></td><td><?= e(movement_type_label($r['type'])) ?></td>
           <td><?= (int)$r['delta'] > 0 ? '+' : '' ?><?= (int)$r['delta'] ?></td>
           <td><?= (int)$r['expected'] ?></td><td><?= (int)$r['qty_after'] ?></td>
           <td><b><?= (int)$r['gap'] > 0 ? '+' : '' ?><?= (int)$r['gap'] ?></b></td>
-          <td class="note"><?= e($r['user_name'] ?? '—') ?><?= $r['edited_at'] ? ' · edited' : '' ?></td></tr>
+          <td class="note"><?= e($r['user_name'] ?? '—') ?><?= $r['edited_at'] ? ' · ' . te('audit.edited') : '' ?></td></tr>
     <?php endforeach; ?>
   </table></div>
-<p class="note">Edited rows are expected.</p>
+<p class="note"><?= te('audit.edited_ok') ?></p>
 <?php endif; ?>
 
-<div class="section-h"><h2>Packs by location</h2>
-  <span class="note">Items in several locations</span></div>
+<div class="section-h"><h2><?= te('audit.d_title') ?></h2>
+  <span class="note"><?= te('audit.d_note') ?></span></div>
 <?php if (!$multi): ?>
-  <p class="hint">All match.</p>
+  <p class="hint"><?= te('audit.all_match') ?></p>
 <?php else: ?>
   <?php foreach ($multi as $it): ?>
     <div class="card" style="margin-bottom:12px">
       <b><?= e($it['name']) ?></b> <span class="note"><?= e($it['sku']) ?></span>
       <div class="scrollx"><table class="an-table">
-        <tr><th>Location</th><th>In stock</th><th>Packs</th><th>Units packed</th></tr>
+        <tr><th><?= te('common.location') ?></th><th><?= te('audit.in_stock') ?></th><th><?= te('audit.packs') ?></th><th><?= te('audit.units_packed') ?></th></tr>
         <?php
           $byLabel = [];
           foreach ($spread[(int)$it['id']] ?? [] as $s) $byLabel[$s['label']] = $s;
@@ -180,13 +181,13 @@ header_html('Stock audit', 'audit', base_url('admin/index.php'));
             $s = $byLabel[$l['label']] ?? null;
             unset($byLabel[$l['label']]);
         ?>
-          <tr><td><?= e($l['label']) ?><?= (int)$l['is_primary'] ? ' <span class="note">· primary</span>' : '' ?></td>
+          <tr><td><?= e($l['label']) ?><?= (int)$l['is_primary'] ? ' <span class="note">· ' . te('audit.primary') . '</span>' : '' ?></td>
               <td><?= (int)$l['qty'] ?></td>
               <td><?= $s ? (int)$s['picks'] : 0 ?></td>
               <td><?= $s ? (int)$s['units'] : 0 ?></td></tr>
         <?php endforeach; ?>
                 <?php foreach ($byLabel as $label => $s): ?>
-          <tr><td class="note"><?= e($label) ?> <span class="note">· removed</span></td>
+          <tr><td class="note"><?= e($label === 'Not recorded' ? t('audit.not_recorded') : $label) ?> <span class="note">· <?= te('audit.removed') ?></span></td>
               <td>—</td><td><?= (int)$s['picks'] ?></td><td><?= (int)$s['units'] ?></td></tr>
         <?php endforeach; ?>
       </table></div>

@@ -4,6 +4,7 @@
  *  Refill racks (refill.php → api/move.php), which takes it off one place and puts
  *  it on the other in one step. */
 require_once __DIR__ . '/../lib/layout.php';
+require_once __DIR__ . '/../lib/orders.php';
 $me = require_admin();
 
 /*
@@ -29,7 +30,7 @@ $preId = (int)($_GET['id'] ?? 0);
 
 $err = ''; $done = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!check_csrf($_POST['csrf'] ?? null)) { $err = 'Session expired. Reload.'; }
+    if (!check_csrf($_POST['csrf'] ?? null)) { $err = t('api.order.session'); }
     else {
         $itemId  = (int)($_POST['item_id'] ?? 0);
         $locId   = (int)($_POST['location_id'] ?? 0);        // 0 = primary
@@ -39,10 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $note    = trim($_POST['note'] ?? '');
         $allowed = $dir === 'remove' ? $REMOVE_REASONS : $ADD_REASONS;
 
-        if ($itemId <= 0)              $err = 'Choose an item.';
-        elseif ($qty <= 0)            $err = 'Enter a quantity.';
-        elseif (!in_array($reason, $allowed, true)) $err = 'Choose a reason.';
-        elseif ($reason === 'Other' && $note === '') $err = 'Add a note for Other.';
+        if ($itemId <= 0)              $err = t('adjust.err.item');
+        elseif ($qty <= 0)            $err = t('adjust.err.qty');
+        elseif (!in_array($reason, $allowed, true)) $err = t('adjust.err.reason');
+        elseif ($reason === 'Other' && $note === '') $err = t('adjust.err.other_note');
         else {
             $pdo = db();
             try {
@@ -52,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $st = $pdo->prepare('SELECT name, qty FROM items WHERE id=? AND active=1 FOR UPDATE');
                 $st->execute([$itemId]);
                 $it = $st->fetch();
-                if (!$it) { throw new RuntimeException('Item not found.'); }
+                if (!$it) { throw new RuntimeException(t('adjust.err.no_item')); }
 
                 // Resolve the location chosen in the dropdown (0 → primary).
                 if ($locId > 0) {
@@ -64,11 +65,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $s->execute([$itemId]);
                 }
                 $loc = $s->fetch();
-                if (!$loc) { throw new RuntimeException('Location not found. Reload.'); }
+                if (!$loc) { throw new RuntimeException(t('adjust.err.no_location')); }
 
                 $delta     = $dir === 'remove' ? -$qty : $qty;
                 $newLocQty = (int)$loc['qty'] + $delta;
-                if ($newLocQty < 0) { throw new RuntimeException("Only {$loc['qty']} at {$loc['label']}."); }
+                if ($newLocQty < 0) { throw new RuntimeException(t('adjust.err.only', ['n' => (int)$loc['qty'], 'loc' => $loc['label']])); }
                 $newQty = (int)$it['qty'] + $delta;
 
                 $type = $dir === 'remove' ? 'adjust' : 'restock';
@@ -88,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $err = $e->getMessage();
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) $pdo->rollBack();
-                $err = 'Couldn’t save.';
+                $err = t('movement.err_save');
             }
         }
         $preId = $itemId;
@@ -100,23 +101,23 @@ if (($_GET['ok'] ?? '') === '1') {
              'at' => trim($_GET['at'] ?? '')];
 }
 
-header_html('Adjust stock', 'items', base_url('admin/index.php'));
+header_html(t('adjust.title'), 'items', base_url('admin/index.php'));
 ?>
-<div class="bar"><h1>Adjust stock</h1>
-  <a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>">Back</a></div>
+<div class="bar"><h1><?= te('adjust.title') ?></h1>
+  <a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>"><?= te('common.back') ?></a></div>
 
 <a class="card adj-moveto" href="<?= e(base_url('refill.php')) ?>">
-  <b><?= icon('move') ?> Moving stock between locations? Use Refill racks.</b>
+  <b><?= icon('move') ?> <?= te('adjust.use_refill') ?></b>
 </a>
 
 <?php if ($done): $tone = ($done['dir']==='remove') ? 'err' : 'ok'; ?>
   <div class="card" style="border-color:var(--<?= $tone ?>)">
     <p style="margin:0;font-weight:600;color:var(--<?= $tone ?>)">
-      <?= $done['dir']==='remove' ? 'Removed' : 'Added' ?> <?= $done['n'] ?> · <?= $done['left'] ?> now <?= $done['at'] !== '' ? 'at ' . e($done['at']) : 'in stock' ?>.
+      <?= te('adjust.done.' . ($done['dir'] === 'remove' ? 'remove' : 'add') . ($done['at'] !== '' ? '_at' : ''), ['n' => $done['n'], 'left' => $done['left'], 'at' => $done['at']]) ?>
     </p>
     <div class="row end" style="gap:10px;margin-top:12px">
-      <a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>">Done</a>
-      <a class="btn primary" href="<?= e(base_url('admin/adjust.php' . ($preId ? '?id='.$preId : ''))) ?>">Adjust another</a>
+      <a class="btn ghost" href="<?= e(base_url('admin/index.php')) ?>"><?= te('common.done') ?></a>
+      <a class="btn primary" href="<?= e(base_url('admin/adjust.php' . ($preId ? '?id='.$preId : ''))) ?>"><?= te('adjust.another') ?></a>
     </div>
   </div>
 <?php endif; ?>
@@ -126,9 +127,9 @@ header_html('Adjust stock', 'items', base_url('admin/index.php'));
   <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
   <input type="hidden" name="direction" id="direction" value="add">
 
-  <label>Item
+  <label><?= te('common.item') ?>
     <select name="item_id" id="item_id" required>
-      <option value="">Choose item…</option>
+      <option value=""><?= te('adjust.choose_item') ?></option>
       <?php foreach ($items as $it): ?>
         <option value="<?= (int)$it['id'] ?>" data-qty="<?= (int)$it['qty'] ?>" data-unit="<?= e($it['unit']) ?>"
                 <?= $preId===(int)$it['id']?'selected':'' ?>>
@@ -138,28 +139,28 @@ header_html('Adjust stock', 'items', base_url('admin/index.php'));
     </select>
   </label>
 
-  <label id="locWrap" class="hidden">Location
+  <label id="locWrap" class="hidden"><?= te('common.location') ?>
     <select name="location_id" id="location_id"></select>
   </label>
 
   <div class="adj-toggle">
-    <button type="button" class="adj-btn add sel" data-dir="add"><?= icon('plus') ?> Add</button>
-    <button type="button" class="adj-btn remove" data-dir="remove"><?= icon('minus') ?> Remove</button>
+    <button type="button" class="adj-btn add sel" data-dir="add"><?= icon('plus') ?> <?= te('adjust.add') ?></button>
+    <button type="button" class="adj-btn remove" data-dir="remove"><?= icon('minus') ?> <?= te('adjust.remove') ?></button>
   </div>
 
   <div class="row">
-    <label>Quantity<input name="qty" id="qty" type="number" min="1" inputmode="numeric" required></label>
-    <label>Current<input id="curQty" value="—" readonly></label>
+    <label><?= te('common.qty') ?><input name="qty" id="qty" type="number" min="1" inputmode="numeric" required></label>
+    <label><?= te('adjust.current') ?><input id="curQty" value="—" readonly></label>
   </div>
 
-  <label>Reason
+  <label><?= te('adjust.reason') ?>
     <select name="reason" id="reason" required></select>
   </label>
-  <label id="noteWrap">Note <span id="noteReq" class="req hidden">*</span>
-    <input name="note" id="note" maxlength="160" placeholder="Note (optional)">
+  <label id="noteWrap"><?= te('common.note') ?> <span id="noteReq" class="req hidden">*</span>
+    <input name="note" id="note" maxlength="160" placeholder="<?= te('adjust.note_optional') ?>">
   </label>
 
-  <button class="btn primary big" type="submit" id="confirmAdj">Save</button>
+  <button class="btn primary big" type="submit" id="confirmAdj"><?= te('common.save') ?></button>
 </form>
 
 <script>
@@ -168,6 +169,9 @@ header_html('Adjust stock', 'items', base_url('admin/index.php'));
     add: <?= json_encode($ADD_REASONS) ?>,
     remove: <?= json_encode($REMOVE_REASONS) ?>
   };
+  // Stored in English (History reads them); shown in the shop's language.
+  var REASON_TEXT = <?= json_encode(array_combine(array_merge($ADD_REASONS, $REMOVE_REASONS), array_map('movement_source_label', array_merge($ADD_REASONS, $REMOVE_REASONS))), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+  var TXT = <?= json_encode(['add' => t('adjust.add'), 'remove' => t('adjust.remove'), 'required' => t('adjust.reason_required'), 'optional' => t('adjust.note_optional')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
   var LOCS = <?= json_encode($locsByItem) ?>;   // item_id -> [{id,label,qty}] primary first
   var dirEl = document.getElementById('direction');
   var reasonEl = document.getElementById('reason');
@@ -182,16 +186,16 @@ header_html('Adjust stock', 'items', base_url('admin/index.php'));
   function fillReasons(dir){
     reasonEl.innerHTML = '';
     REASONS[dir].forEach(function(r){
-      var o = document.createElement('option'); o.value = r; o.textContent = r; reasonEl.appendChild(o);
+      var o = document.createElement('option'); o.value = r; o.textContent = REASON_TEXT[r] || r; reasonEl.appendChild(o);
     });
     onReasonChange();
   }
   function onReasonChange(){
-    confirmBtn.textContent = dirEl.value === 'remove' ? 'Remove' : 'Add';
+    confirmBtn.textContent = dirEl.value === 'remove' ? TXT.remove : TXT.add;
     var other = reasonEl.value === 'Other';
     noteReq.classList.toggle('hidden', !other);
     noteEl.required = other;
-    noteEl.placeholder = other ? 'Reason required' : 'Note (optional)';
+    noteEl.placeholder = other ? TXT.required : TXT.optional;
   }
   function setDir(dir){
     dirEl.value = dir;

@@ -8,10 +8,10 @@
 require_once __DIR__ . '/../lib/orders.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.order.post_only')], 405);
 
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.order.session')], 403);
 
 $orderId  = (int)($body['order_id'] ?? 0);
 $tracking = trim((string)($body['tracking'] ?? '')) ?: null;
@@ -19,7 +19,7 @@ $slip     = trim((string)($body['slip_image'] ?? '')) ?: null;
 // Only accept a slip path we actually wrote (same guard as api/pick.php).
 if ($slip !== null && strpos($slip, 'uploads/') !== 0) $slip = null;
 
-if ($orderId <= 0) json_out(['ok' => false, 'error' => 'Invalid order.'], 400);
+if ($orderId <= 0) json_out(['ok' => false, 'error' => t('api.order.invalid')], 400);
 
 $pdo = db();
 try {
@@ -28,12 +28,12 @@ try {
     $os = $pdo->prepare('SELECT * FROM orders WHERE id = ? FOR UPDATE');
     $os->execute([$orderId]);
     $order = $os->fetch();
-    if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'Order not found.'], 404); }
+    if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.not_found')], 404); }
     if ($order['status'] === 'packed') {
         $pdo->rollBack();
-        json_out(['ok' => false, 'reason' => 'already', 'error' => 'Already packed.'], 409);
+        json_out(['ok' => false, 'reason' => 'already', 'error' => t('api.order.already_packed')], 409);
     }
-    if ($order['status'] === 'cancelled') { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'Cancelled.'], 409); }
+    if ($order['status'] === 'cancelled') { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.is_cancelled')], 409); }
 
     $tracking = $tracking ?: ($order['tracking'] ?: null);
     $slip     = $slip     ?: ($order['slip_image'] ?: null);
@@ -43,7 +43,7 @@ try {
     $rt->execute([$order['source']]);
     if ((int)$rt->fetchColumn() === 1 && $tracking === null && $slip === null) {
         $pdo->rollBack();
-        json_out(['ok' => false, 'reason' => 'tracking', 'error' => 'Scan or photo of the label required.'], 422);
+        json_out(['ok' => false, 'reason' => 'tracking', 'error' => t('api.order.label_required')], 422);
     }
 
     // Fixed lock order (by item_id) so concurrent packs can't deadlock.
@@ -51,13 +51,13 @@ try {
                          WHERE oi.order_id = ? ORDER BY oi.item_id');
     $ls->execute([$orderId]);
     $lines = $ls->fetchAll();
-    if (!$lines) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'No items.'], 422); }
+    if (!$lines) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.no_items')], 422); }
 
     foreach ($lines as $l) {
         if ((int)$l['packed_qty'] < (int)$l['qty']) {
             $pdo->rollBack();
             json_out(['ok' => false, 'reason' => 'incomplete',
-                      'error' => 'Missing ' . ((int)$l['qty'] - (int)$l['packed_qty']) . ' × ' . $l['name'] . '.'], 422);
+                      'error' => t('api.order.missing', ['n' => (int)$l['qty'] - (int)$l['packed_qty'], 'name' => $l['name']])], 422);
         }
     }
 
@@ -69,7 +69,7 @@ try {
         $st = $pdo->prepare('SELECT id, name, qty FROM items WHERE id = ? AND active = 1 FOR UPDATE');
         $st->execute([$itemId]);
         $item = $st->fetch();
-        if (!$item) { $pdo->rollBack(); json_out(['ok' => false, 'error' => $l['name'] . ' is no longer available.'], 409); }
+        if (!$item) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.item_gone', ['name' => $l['name']])], 409); }
 
         // Deduct from the rack the unit was scanned off, else the primary one.
         if (!empty($l['location_id'])) {
@@ -81,7 +81,7 @@ try {
             $lq->execute([$itemId]);
         }
         $loc = $lq->fetch();
-        if (!$loc) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'No location for ' . $l['name'] . '.'], 409); }
+        if (!$loc) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.no_location', ['name' => $l['name']])], 409); }
 
         if ((int)$loc['qty'] < (int)$l['qty']) {
             $short[] = ['name' => $l['name'], 'need' => (int)$l['qty'], 'have' => (int)$loc['qty'], 'location' => $loc['label']];
@@ -92,8 +92,7 @@ try {
         $pdo->rollBack();
         $first = $short[0];
         json_out(['ok' => false, 'reason' => 'short', 'short' => $short,
-                  'error' => 'Not enough ' . $first['name'] . ': need ' . $first['need']
-                             . ', have ' . $first['have'] . '.'], 409);
+                  'error' => t('ord.err.short', ['name' => $first['name'], 'need' => $first['need'], 'have' => $first['have']])], 409);
     }
 
     // Pass 2: deduct + log. Every row is already locked, so nothing can shift.
@@ -118,5 +117,5 @@ try {
     json_out(['ok' => true, 'order' => order_json(get_order($orderId))]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    json_out(['ok' => false, 'error' => 'Something went wrong. Try again.'], 500);
+    json_out(['ok' => false, 'error' => t('common.err.generic')], 500);
 }

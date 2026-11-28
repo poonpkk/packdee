@@ -31,7 +31,7 @@
     stop().then(function () {
       box.classList.add('hidden');
       btn.innerHTML = origHtml;
-      btn.setAttribute('aria-label', 'Scan label');
+      btn.setAttribute('aria-label', QP.t('js.histscan.scan_label'));
       say('');
     });
   }
@@ -45,7 +45,7 @@
     // into the same box you would have typed it into and submit.
     stop().then(function () {
       input.value = code;
-      say('Searching…');
+      say(QP.t('js.histscan.searching'));
       form.submit();
     });
   }
@@ -54,16 +54,16 @@
     if (scanning) { close(); return; }
 
     box.classList.remove('hidden');
-    btn.innerHTML = (window.QP && QP.icon) ? QP.icon('x') : 'Close';
-    btn.setAttribute('aria-label', 'Close scanner');
-    say('Point the camera at the label.');
+    btn.innerHTML = (window.QP && QP.icon) ? QP.icon('x') : QP.t('js.histscan.close');
+    btn.setAttribute('aria-label', QP.t('js.histscan.close_scanner'));
+    say(QP.t('js.histscan.point'));
 
     if (!qr) {
-      if (!window.QP || !QP.scanner) { say('Scanner didn’t load. Reload.'); return; }
+      if (!window.QP || !QP.scanner) { say(QP.t('js.histscan.no_scanner')); return; }
       qr = QP.scanner({ host: box, onCode: onRead });
     }
     qr.start()
       .then(function () { scanning = true; })
-      .catch(function () { say('Camera unavailable. Allow camera access.'); });
+      .catch(function () { say(QP.t('js.histscan.no_camera')); });
   };
 })();

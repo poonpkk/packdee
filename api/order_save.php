@@ -4,10 +4,10 @@
 require_once __DIR__ . '/../lib/orders.php';
 $u = require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => 'POST only.'], 405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'error' => t('api.order.post_only')], 405);
 
 $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => 'Session expired. Reload.'], 403);
+if (!check_csrf($body['csrf'] ?? null)) json_out(['ok' => false, 'error' => t('api.order.session')], 403);
 
 $orderId  = (int)($body['order_id'] ?? 0);      // 0 = create
 $source   = trim((string)($body['source'] ?? ''));
@@ -22,11 +22,11 @@ $lines    = is_array($body['lines'] ?? null) ? $body['lines'] : [];
 // a rack unpickable in the first place, so refuse it at the point of entry rather
 // than leaving bad data behind for the lookup to trip over.
 if (is_rack_code($tracking)) {
-    json_out(['ok' => false, 'error' => 'That’s a rack label. Scan the shipping label.'], 422);
+    json_out(['ok' => false, 'error' => t('ord.err.rack')], 422);
 }
 
 
-if ($source === '') json_out(['ok' => false, 'error' => 'Choose a source.'], 422);
+if ($source === '') json_out(['ok' => false, 'error' => t('ord.err.source')], 422);
 
 // Scanning the same label twice means the parcel stack got shuffled — catching it
 // here is the difference between packing a parcel twice and noticing. The picker
@@ -41,7 +41,7 @@ if ($tracking !== null && empty($body['allow_duplicate'])) {
 
 $src = db()->prepare('SELECT label FROM pick_sources WHERE label = ? AND active = 1');
 $src->execute([$source]);
-if (!$src->fetchColumn()) json_out(['ok' => false, 'error' => 'Unknown source.'], 422);
+if (!$src->fetchColumn()) json_out(['ok' => false, 'error' => t('api.order.unknown_source')], 422);
 
 // Collapse duplicate lines for the same SKU and drop anything non-positive.
 $want = [];
@@ -51,14 +51,14 @@ foreach ($lines as $l) {
     if ($itemId <= 0 || $qty <= 0) continue;
     $want[$itemId] = ($want[$itemId] ?? 0) + $qty;
 }
-if (!$want) json_out(['ok' => false, 'error' => 'Add at least one item.'], 422);
+if (!$want) json_out(['ok' => false, 'error' => t('api.order.add_item')], 422);
 
 // Every SKU must still exist and be active.
 $in = implode(',', array_fill(0, count($want), '?'));
 $chk = db()->prepare("SELECT id FROM items WHERE id IN ($in) AND active = 1");
 $chk->execute(array_keys($want));
 $valid = array_map('intval', $chk->fetchAll(PDO::FETCH_COLUMN));
-if (count($valid) !== count($want)) json_out(['ok' => false, 'error' => 'An item is no longer available.'], 422);
+if (count($valid) !== count($want)) json_out(['ok' => false, 'error' => t('api.order.an_item_gone')], 422);
 
 $pdo = db();
 try {
@@ -68,10 +68,10 @@ try {
         $st = $pdo->prepare('SELECT * FROM orders WHERE id = ? FOR UPDATE');
         $st->execute([$orderId]);
         $order = $st->fetch();
-        if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'Order not found.'], 404); }
+        if (!$order) { $pdo->rollBack(); json_out(['ok' => false, 'error' => t('api.order.not_found')], 404); }
         if (in_array($order['status'], ['packed', 'cancelled'], true)) {
             $pdo->rollBack();
-            json_out(['ok' => false, 'error' => 'Can’t edit a ' . $order['status'] . ' order.'], 409);
+            json_out(['ok' => false, 'error' => t('api.order.cant_edit', ['status' => order_status_labels()[order_display_status($order)] ?? $order['status']])], 409);
         }
 
         $pdo->prepare('UPDATE orders SET source = ?, note = ?, tracking = ?, slip_image = COALESCE(?, slip_image) WHERE id = ?')
@@ -97,5 +97,5 @@ try {
     json_out(['ok' => true, 'order' => order_json($order)]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    json_out(['ok' => false, 'error' => 'Something went wrong. Try again.'], 500);
+    json_out(['ok' => false, 'error' => t('common.err.generic')], 500);
 }

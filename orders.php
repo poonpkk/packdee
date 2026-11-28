@@ -92,7 +92,7 @@ if ($returnsTo !== '' && !in_array($returnsTo, $locLabels, true)) array_unshift(
 $srcInfo = [];
 foreach (db()->query('SELECT label, color, icon_path FROM pick_sources')->fetchAll() as $sr) $srcInfo[(string)$sr['label']] = $sr;
 
-header_html('Orders', 'orders', base_url('index.php'));
+header_html(t('nav.orders'), 'orders', base_url('index.php'), ['i18n' => ['js.orders.', 'js.histscan.', 'js.scanner.']]);
 ?>
 <div id="ordApp" class="ordapp"
      data-csrf="<?= e(csrf_token()) ?>"
@@ -103,7 +103,7 @@ header_html('Orders', 'orders', base_url('index.php'));
      data-focus="<?= (int)($_GET['focus'] ?? 0) ?>">
 
   <div class="bar">
-    <h1>Orders</h1>
+    <h1><?= te('nav.orders') ?></h1>
   </div>
 
   <?php /* Same markup hooks as History so assets/histscan.js drives both —
@@ -111,29 +111,29 @@ header_html('Orders', 'orders', base_url('index.php'));
   <form class="filters ord-bar" id="ordForm" method="get" action="<?= e(base_url('orders.php')) ?>">
     <input type="hidden" name="show" value="<?= e($filter) ?>">
     <div class="ord-q"><?= icon('search') ?><input type="search" name="q" value="<?= e($q) ?>"
-           placeholder="Search orders" aria-label="Search orders" enterkeyhint="search"></div>
-    <button type="button" id="histScanBtn" class="btn ord-iconbtn" aria-label="Scan label"><?= icon('scan') ?></button>
-    <a class="btn primary" href="<?= e(base_url('pack.php')) ?>"><?= icon('pack') ?> Pack</a>
+           placeholder="<?= te('orders.search') ?>" aria-label="<?= te('orders.search') ?>" enterkeyhint="search"></div>
+    <button type="button" id="histScanBtn" class="btn ord-iconbtn" aria-label="<?= te('orders.scan_label') ?>"><?= icon('scan') ?></button>
+    <a class="btn primary" href="<?= e(base_url('pack.php')) ?>"><?= icon('pack') ?> <?= te('nav.pack') ?></a>
   </form>
   <?php if ($q !== ''): ?>
-    <a class="ord-clear" href="<?= e(base_url('orders.php?show=' . $filter)) ?>"><?= icon('x') ?> Clear search</a>
+    <a class="ord-clear" href="<?= e(base_url('orders.php?show=' . $filter)) ?>"><?= icon('x') ?> <?= te('orders.clear_search') ?></a>
   <?php endif; ?>
   <span class="note" id="histScanNote"></span>
   <div id="histReader" class="hidden"></div>
 
   <?php if ($q !== ''): ?>
     <?php // Say plainly that the tabs are not in force, or "no results" reads as a lie. ?>
-    <p class="note"><b><?= (int)$total ?></b> result<?= $total === 1 ? '' : 's' ?> · all statuses</p>
+    <p class="note"><?= str_replace("\x01", '<b>' . (int)$total . '</b>', te('orders.results', ['n' => $total, 'b' => "\x01"])) ?> · <?= te('orders.all_statuses') ?></p>
   <?php endif; ?>
 
   <?php
     $tabs = [];
-    if ($unconfirmed > 0) $tabs['unconfirmed'] = 'Unconfirmed · ' . $unconfirmed;
+    if ($unconfirmed > 0) $tabs['unconfirmed'] = t('ord.status.packing') . ' · ' . $unconfirmed;
     $tabs += [
-        'packed'    => 'Packed · '    . (int)$counts['packed'],
-        'returned'  => 'Returned · '  . (int)$counts['returned'],
-        'cancelled' => 'Cancelled · ' . (int)$counts['cancelled'],
-        'all'       => 'All',
+        'packed'    => t('status.packed') . ' · '    . (int)$counts['packed'],
+        'returned'  => t('status.returned') . ' · '  . (int)$counts['returned'],
+        'cancelled' => t('status.cancelled') . ' · ' . (int)$counts['cancelled'],
+        'all'       => t('common.all'),
     ];
   ?>
   <div class="chips">
@@ -160,13 +160,13 @@ header_html('Orders', 'orders', base_url('index.php'));
   <p id="bulkErr" class="result err hidden"></p>
   <?php if ($ready > 0): ?>
     <div class="ready-strip">
-      <span><b><?= $ready ?></b> ready to confirm</span>
-      <button id="confirmReady" class="btn primary">Confirm <?= $ready ?></button>
+      <span><?= str_replace("\x01", '<b>' . $ready . '</b>', te('orders.ready', ['b' => "\x01"])) ?></span>
+      <button id="confirmReady" class="btn primary"><?= te('orders.confirm_n', ['n' => $ready]) ?></button>
     </div>
   <?php endif; ?>
 
   <?php if (!$orders): ?>
-    <p class="hint">Nothing here.</p>
+    <p class="hint"><?= te('orders.empty') ?></p>
   <?php endif; ?>
 
   <div class="orderlist">
@@ -187,7 +187,7 @@ header_html('Orders', 'orders', base_url('index.php'));
         <div class="od-m">
           <?php if ($o['tracking']): ?><span class="od-trk"><?= e($o['tracking']) ?></span><?php endif; ?>
           <?php if (!empty($o['slip_image'])): ?>
-            <a class="od-lbl" href="<?= e(base_url($o['slip_image'])) ?>" target="_blank"><?= icon('image') ?> Label</a>
+            <a class="od-lbl" href="<?= e(base_url($o['slip_image'])) ?>" target="_blank"><?= icon('image') ?> <?= te('orders.label') ?></a>
           <?php endif; ?>
           <span class="od-when"><?= e(substr((string)$when, 5, 11)) ?></span>
         </div>
@@ -197,18 +197,18 @@ header_html('Orders', 'orders', base_url('index.php'));
           <?php endforeach; ?>
         </div>
 
-        <?php if (note_label($o['note'] ?? '') !== ''): ?><p class="od-note"><?= e(note_label($o['note'])) ?></p><?php endif; ?>
+        <?php if (note_label($o['note'] ?? '') !== ''): ?><p class="od-note"><?= e(order_note_label($o['note'])) ?></p><?php endif; ?>
         <?php if ($disp === 'returned'): ?>
-          <p class="od-note">Returned <?= e(substr((string)$o['returned_at'], 0, 16)) ?><?= $o['return_condition'] ? ' · ' . e($o['return_condition']) : '' ?></p>
+          <p class="od-note"><?= te('orders.returned_at', ['when' => substr((string)$o['returned_at'], 0, 16)]) ?><?= $o['return_condition'] ? ' · ' . e(in_array($o['return_condition'], ['sealed', 'damaged', 'used'], true) ? t('orders.cond.' . $o['return_condition']) : $o['return_condition']) : '' ?></p>
         <?php endif; ?>
 
         <?php // An unconfirmed order is complete by construction, it just hasn't had
               // its stock deducted yet. ?>
         <?php if ($waiting): ?>
           <div class="btnrow">
-            <button class="btn primary tiny ord-act" data-act="confirm" data-id="<?= (int)$o['id'] ?>">Confirm</button>
-            <a class="btn ghost tiny" href="<?= e(base_url('multipack.php?edit=' . (int)$o['id'])) ?>"><?= icon('edit') ?> Edit</a>
-            <button class="btn ghost tiny ord-act" data-act="cancel" data-id="<?= (int)$o['id'] ?>">Cancel</button>
+            <button class="btn primary tiny ord-act" data-act="confirm" data-id="<?= (int)$o['id'] ?>"><?= te('orders.confirm') ?></button>
+            <a class="btn ghost tiny" href="<?= e(base_url('multipack.php?edit=' . (int)$o['id'])) ?>"><?= icon('edit') ?> <?= te('common.edit') ?></a>
+            <button class="btn ghost tiny ord-act" data-act="cancel" data-id="<?= (int)$o['id'] ?>"><?= te('common.cancel') ?></button>
           </div>
         <?php elseif ($o['status'] === 'packed' && $disp !== 'returned'): ?>
           <?php /* Both on every packed parcel; nothing here knows where the courier
@@ -216,25 +216,25 @@ header_html('Orders', 'orders', base_url('index.php'));
                     Returned means it went and came back. Do not gate Returned on
                     any status field — see the header comment. */ ?>
           <div class="btnrow">
-            <button class="btn ghost tiny ord-ret" data-id="<?= (int)$o['id'] ?>"><?= icon('return') ?> Mark returned</button>
-            <button class="btn ghost tiny ord-act" data-act="cancel" data-id="<?= (int)$o['id'] ?>">Cancel &amp; restock</button>
+            <button class="btn ghost tiny ord-ret" data-id="<?= (int)$o['id'] ?>"><?= icon('return') ?> <?= te('orders.mark_returned') ?></button>
+            <button class="btn ghost tiny ord-act" data-act="cancel" data-id="<?= (int)$o['id'] ?>"><?= te('orders.cancel_restock') ?></button>
           </div>
           <div class="ret-box hidden" id="ret<?= (int)$o['id'] ?>">
-            <div class="src-label">What came back?</div>
+            <div class="src-label"><?= te('orders.what_back') ?></div>
             <div class="chips">
-              <?php foreach (['sealed' => 'Sealed', 'damaged' => 'Damaged', 'used' => 'Used'] as $c => $cl): ?>
+              <?php foreach (['sealed', 'damaged', 'used'] as $c): $cl = te('orders.cond.' . $c); ?>
                 <button type="button" class="chip-btn ret-cond" data-cond="<?= $c ?>"><?= $cl ?></button>
               <?php endforeach; ?>
             </div>
-            <label>Return to
+            <label><?= te('orders.return_to') ?>
               <select class="ret-loc">
-                <option value="">Original location</option>
+                <option value=""><?= te('orders.orig_loc') ?></option>
                 <?php foreach ($locLabels as $l): ?>
                   <option value="<?= e($l) ?>" <?= $returnsTo === $l ? 'selected' : '' ?>><?= e($l) ?></option>
                 <?php endforeach; ?>
               </select>
             </label>
-            <button class="btn primary ret-go" data-id="<?= (int)$o['id'] ?>">Restock</button>
+            <button class="btn primary ret-go" data-id="<?= (int)$o['id'] ?>"><?= te('orders.restock') ?></button>
           </div>
         <?php endif; ?>
         <p class="result err hidden" id="err<?= (int)$o['id'] ?>"></p>
@@ -243,26 +243,26 @@ header_html('Orders', 'orders', base_url('index.php'));
   </div>
 
   <div class="pager">
-    <select name="per" form="ordForm" class="ord-per" aria-label="Per page" onchange="this.form.submit()">
+    <select name="per" form="ordForm" class="ord-per" aria-label="<?= te('orders.pg.per') ?>" onchange="this.form.submit()">
       <?php foreach ($perOpts as $o): ?>
-        <option value="<?= $o ?>" <?= $per === $o ? 'selected' : '' ?>><?= $o ?> per page</option>
+        <option value="<?= $o ?>" <?= $per === $o ? 'selected' : '' ?>><?= te('orders.pg.per_n', ['n' => $o]) ?></option>
       <?php endforeach; ?>
     </select>
     <span class="note">
       <?php if ($total > 0): ?>
-        <?= $offset + 1 ?>–<?= min($offset + $per, $total) ?> of <?= (int)$total ?>
+        <?= te('orders.pg.range', ['from' => $offset + 1, 'to' => min($offset + $per, $total), 'total' => (int)$total]) ?>
       <?php endif; ?>
     </span>
     <?php if ($pages > 1): ?>
       <span class="pbtns">
         <?php if ($page > 1): ?>
-          <a class="btn ghost" href="<?= e($pageUrl(1)) ?>">First</a>
-          <a class="btn ghost" href="<?= e($pageUrl($page - 1)) ?>"><?= icon("back") ?> Prev</a>
+          <a class="btn ghost" href="<?= e($pageUrl(1)) ?>"><?= te('orders.pg.first') ?></a>
+          <a class="btn ghost" href="<?= e($pageUrl($page - 1)) ?>"><?= icon("back") ?> <?= te('orders.pg.prev') ?></a>
         <?php endif; ?>
-        <span class="ppos">Page <?= $page ?> of <?= $pages ?></span>
+        <span class="ppos"><?= te('orders.pg.page', ['page' => $page, 'pages' => $pages]) ?></span>
         <?php if ($page < $pages): ?>
-          <a class="btn ghost" href="<?= e($pageUrl($page + 1)) ?>">Next <?= icon("chevron") ?></a>
-          <a class="btn ghost" href="<?= e($pageUrl($pages)) ?>">Last</a>
+          <a class="btn ghost" href="<?= e($pageUrl($page + 1)) ?>"><?= te('orders.pg.next') ?> <?= icon("chevron") ?></a>
+          <a class="btn ghost" href="<?= e($pageUrl($pages)) ?>"><?= te('orders.pg.last') ?></a>
         <?php endif; ?>
       </span>
     <?php endif; ?>

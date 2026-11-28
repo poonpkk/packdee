@@ -36,7 +36,7 @@ function recompute_chain(PDO $pdo, int $itemId): void {
 }
 
 $mv = load_movement($id);
-if (!$mv) { http_response_code(404); exit('Record not found.'); }
+if (!$mv) { http_response_code(404); exit(t('movement.not_found')); }
 
 /*
  * A move is two rows that only make sense together: editing or deleting one half
@@ -48,8 +48,8 @@ $pair   = ($isMove && !empty($mv['transfer_id'])) ? get_move_pair(db(), (int)$mv
 
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isMove) {
-    if (!check_csrf($_POST['csrf'] ?? null)) { $err = 'Session expired. Reload.'; }
-    elseif (($_POST['action'] ?? '') !== 'reverse' || !$pair) { $err = 'Reverse the move instead.'; }
+    if (!check_csrf($_POST['csrf'] ?? null)) { $err = t('api.order.session'); }
+    elseif (($_POST['action'] ?? '') !== 'reverse' || !$pair) { $err = t('movement.reverse_instead'); }
     else {
         try {
             reverse_move(db(), (int)$mv['transfer_id'], $me);
@@ -57,11 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isMove) {
         } catch (RuntimeException $e) {
             $err = $e->getMessage();
         } catch (Throwable $e) {
-            $err = 'Couldn’t reverse.';
+            $err = t('movement.err_reverse');
         }
     }
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!check_csrf($_POST['csrf'] ?? null)) { $err = 'Session expired. Reload.'; }
+    if (!check_csrf($_POST['csrf'] ?? null)) { $err = t('api.order.session'); }
     else {
         $pdo = db();
         $sign = ((int)$mv['delta'] < 0) ? -1 : 1;     // keep pick/restock direction
@@ -91,10 +91,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isMove) {
 
             if (($_POST['action'] ?? '') === 'delete') {
                 $newQty = $curQty - (int)$mv['delta'];   // undo this movement's effect
-                if ($newQty < 0) throw new RuntimeException('Would make stock negative.');
+                if ($newQty < 0) throw new RuntimeException(t('movement.negative'));
                 if ($locQty !== null) {
                     $newLoc = $locQty - (int)$mv['delta'];
-                    if ($newLoc < 0) throw new RuntimeException('Would make stock negative.');
+                    if ($newLoc < 0) throw new RuntimeException(t('movement.negative'));
                     $pdo->prepare('UPDATE item_locations SET qty = ? WHERE id = ?')->execute([$newLoc, $locTarget]);
                 }
                 $pdo->prepare('UPDATE items SET qty = ? WHERE id = ?')->execute([$newQty, $mv['item_id']]);
@@ -110,8 +110,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isMove) {
             $mag = (int)($_POST['qty'] ?? 0);
             if ($mag < 1) {
                 throw new RuntimeException($mv['order_id']
-                    ? 'Can’t be 0. Cancel the order below, or delete the record.'
-                    : 'Can’t be 0. Delete the record instead.');
+                    ? t('movement.zero_order')
+                    : t('movement.zero'));
             }
             $note     = trim($_POST['note'] ?? '');
             $source   = trim($_POST['source'] ?? '');
@@ -119,10 +119,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isMove) {
             $newDelta = $sign * $mag;
             $diff = $newDelta - (int)$mv['delta'];
             $newQty = $curQty + $diff;
-            if ($newQty < 0) throw new RuntimeException('Would make stock negative.');
+            if ($newQty < 0) throw new RuntimeException(t('movement.negative'));
             if ($locQty !== null) {
                 $newLoc = $locQty + $diff;
-                if ($newLoc < 0) throw new RuntimeException('Would make stock negative.');
+                if ($newLoc < 0) throw new RuntimeException(t('movement.negative'));
                 $pdo->prepare('UPDATE item_locations SET qty = ? WHERE id = ?')->execute([$newLoc, $locTarget]);
             }
 
@@ -137,23 +137,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isMove) {
             $err = $e->getMessage();
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            $err = 'Couldn’t save.';
+            $err = t('movement.err_save');
         }
         $mv = load_movement($id);   // refresh for redisplay
     }
 }
 
 $mag = abs((int)$mv['delta']);
-$dir = ((int)$mv['delta'] < 0) ? 'Removed' : 'Added';
+$dir = ((int)$mv['delta'] < 0) ? t('movement.removed') : t('movement.added');
 
 // If this record came from an order, offer to cancel that whole order from here —
 // that's the honest way to undo it, versus editing one line down to nothing.
 $ord = !empty($mv['order_id']) ? get_order((int)$mv['order_id']) : null;
 
-header_html('Edit record', 'history', base_url('admin/history.php'));
+header_html(t('movement.title'), 'history', base_url('admin/history.php'), ['i18n' => ['js.movement.', 'js.orders.offline_nothing']]);
+/** "Moved {n} from {from} to {to}" with the values in bold. */
+$movedLine = fn(array $p) => strtr(te('movement.moved'), ['{n}' => '<strong>' . (int)$p['in']['delta'] . '</strong>',
+    '{from}' => '<strong>' . e($p['out']['location_label']) . '</strong>', '{to}' => '<strong>' . e($p['in']['location_label']) . '</strong>']);
 ?>
-<div class="bar"><h1>Edit record</h1>
-  <a class="btn ghost" href="<?= e(base_url('admin/history.php')) ?>">Back</a></div>
+<div class="bar"><h1><?= te('movement.title') ?></h1>
+  <a class="btn ghost" href="<?= e(base_url('admin/history.php')) ?>"><?= te('common.back') ?></a></div>
 
 <?php if ($isMove): ?>
 <div class="card">
@@ -161,21 +164,19 @@ header_html('Edit record', 'history', base_url('admin/history.php'));
   <p style="margin:0 0 8px"><strong><?= e($mv['item_name']) ?></strong> <span class="mono"><?= e($mv['sku']) ?></span></p>
   <?php $revBy = $pair ? move_reversed_by(db(), (int)$mv['transfer_id']) : null; ?>
   <?php if ($pair && $revBy): ?>
-    <p style="margin:0 0 6px;font-size:16px">Moved <strong><?= (int)$pair['in']['delta'] ?></strong> from
-      <strong><?= e($pair['out']['location_label']) ?></strong> to <strong><?= e($pair['in']['location_label']) ?></strong></p>
-    <p class="note">Already reversed (move #<?= (int)$revBy ?>).</p>
+    <p style="margin:0 0 6px;font-size:16px"><?= $movedLine($pair) ?></p>
+    <p class="note"><?= te('movement.already_reversed', ['id' => (int)$revBy]) ?></p>
   <?php elseif ($pair): ?>
-    <p style="margin:0 0 6px;font-size:16px">Moved <strong><?= (int)$pair['in']['delta'] ?></strong> from
-      <strong><?= e($pair['out']['location_label']) ?></strong> to <strong><?= e($pair['in']['location_label']) ?></strong></p>
-    <p class="note">By <?= e($mv['picker']) ?> at <?= e($pair['in']['created_at']) ?>.</p>
-    <p class="note">Part of a move. Reverse the move instead.</p>
+    <p style="margin:0 0 6px;font-size:16px"><?= $movedLine($pair) ?></p>
+    <p class="note"><?= te('movement.by', ['who' => $mv['picker'], 'when' => $pair['in']['created_at']]) ?></p>
+    <p class="note"><?= te('movement.part_of_move') ?></p>
     <form method="post" data-confirm="reverse-move" style="margin-top:12px">
       <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
       <input type="hidden" name="action" value="reverse">
-      <button class="btn primary" type="submit">Reverse this move</button>
+      <button class="btn primary" type="submit"><?= te('movement.reverse') ?></button>
     </form>
   <?php else: ?>
-    <p class="note">Incomplete move. Use Adjust stock.</p>
+    <p class="note"><?= te('movement.incomplete') ?></p>
   <?php endif; ?>
 </div>
 <?php footer_html('history'); exit; endif; ?>
@@ -186,33 +187,33 @@ header_html('Edit record', 'history', base_url('admin/history.php'));
 
   <p class="note" style="margin-bottom:14px">
     <strong><?= e($mv['item_name']) ?></strong> <span class="mono"><?= e($mv['sku']) ?></span><br>
-    <?= e($mv['location_label'] ?: $mv['location']) ?> · <?= e($dir) ?> · by <?= e($mv['picker']) ?> at <?= e($mv['created_at']) ?>
+    <?= e($mv['location_label'] ?: $mv['location']) ?> · <?= e($dir) ?> · <?= te('movement.by', ['who' => $mv['picker'], 'when' => $mv['created_at']]) ?>
   </p>
 
-  <label>Quantity
+  <label><?= te('common.qty') ?>
     <input name="qty" type="number" min="1" value="<?= $mag ?>" required>
   </label>
-  <label>Source
+  <label><?= te('common.source') ?>
     <input name="source" list="srcList" value="<?= e($mv['source']) ?>" placeholder="TikTok">
     <datalist id="srcList">
       <?php foreach (get_pick_sources(false) as $s): ?><option value="<?= e($s['label']) ?>"><?php endforeach; ?>
     </datalist>
   </label>
-  <label>Tracking number
-    <input name="tracking" value="<?= e($mv['tracking']) ?>" placeholder="Tracking number">
+  <label><?= te('history.tracking') ?>
+    <input name="tracking" value="<?= e($mv['tracking']) ?>" placeholder="<?= te('history.tracking') ?>">
   </label>
   <?php if (!empty($mv['slip_image'])): ?>
-    <p class="note">Label: <a href="<?= e(base_url($mv['slip_image'])) ?>" target="_blank"><?= icon("image") ?> View</a></p>
+    <p class="note"><?= te('orders.label') ?>: <a href="<?= e(base_url($mv['slip_image'])) ?>" target="_blank"><?= icon("image") ?> <?= te('movement.view') ?></a></p>
   <?php endif; ?>
-  <label>Note
+  <label><?= te('common.note') ?>
     <input name="note" value="<?= e($mv['note']) ?>">
   </label>
 
-  <p class="note">Updates stock and logs your edit.</p>
+  <p class="note"><?= te('movement.edit_hint') ?></p>
 
   <div class="row end">
-    <a class="btn ghost" href="<?= e(base_url('admin/history.php')) ?>">Cancel</a>
-    <button class="btn primary" type="submit">Save</button>
+    <a class="btn ghost" href="<?= e(base_url('admin/history.php')) ?>"><?= te('common.cancel') ?></a>
+    <button class="btn primary" type="submit"><?= te('common.save') ?></button>
   </div>
 </form>
 
@@ -222,11 +223,11 @@ header_html('Edit record', 'history', base_url('admin/history.php'));
      data-csrf="<?= e(csrf_token()) ?>"
      data-order="<?= (int)$ord['id'] ?>"
      data-status="<?= e($ord['status']) ?>">
-  <h1><?= e(order_ref($ord)) ?>
-    <span class="ostatus <?= e($ord['status']) ?>"><?= e(ucfirst($ord['status'])) ?></span></h1>
+  <h1><?= te('ord.ref', ['id' => (int)$ord['id']]) ?>
+    <span class="ostatus <?= e($ord['status']) ?>"><?= e(order_status_labels()[order_display_status($ord)] ?? $ord['status']) ?></span></h1>
   <p class="note">
     <?= e($ord['source']) ?><?= $ord['tracking'] ? ' · ' . e($ord['tracking']) : '' ?>
-    · <?= count($ord['lines']) ?> item<?= count($ord['lines']) === 1 ? '' : 's' ?>
+    · <?= te('movement.n_items', ['n' => count($ord['lines'])]) ?>
   </p>
   <div class="olines">
     <?php foreach ($ord['lines'] as $ln): ?>
@@ -235,20 +236,20 @@ header_html('Edit record', 'history', base_url('admin/history.php'));
   </div>
 
   <?php if ($ord['status'] === 'cancelled'): ?>
-    <p class="result ok" style="text-align:left">Cancelled<?= !empty($ord['cancelled_at']) ? ' ' . e($ord['cancelled_at']) : '' ?>.</p>
+    <p class="result ok" style="text-align:left"><?= !empty($ord['cancelled_at']) ? te('movement.cancelled_at', ['when' => $ord['cancelled_at']]) : te('status.cancelled') ?></p>
   <?php else: ?>
     <p class="note">
       <?php if ($ord['status'] === 'packed'): ?>
         <?php $rl = trim((string)get_setting('returns_location')); ?>
-        Cancel order? Units return to <?= $rl !== '' ? '<strong>' . e($rl) . '</strong>' : 'their location' ?>.
+        <?= strtr(te('movement.cancel_q'), ['{loc}' => $rl !== '' ? '<strong>' . e($rl) . '</strong>' : te('orders.orig_loc')]) ?>
       <?php else: ?>
-        No stock to return.
+        <?= te('movement.no_stock') ?>
       <?php endif; ?>
     </p>
     <div class="btnrow">
-      <button class="btn danger" type="button" id="cancelOrder">Cancel this order</button>
+      <button class="btn danger" type="button" id="cancelOrder"><?= te('movement.cancel_order') ?></button>
       <?php if ($ord['status'] === 'packed'): ?>
-        <button class="btn ghost" type="button" id="cancelOrderNoStock">Cancel without restocking</button>
+        <button class="btn ghost" type="button" id="cancelOrderNoStock"><?= te('movement.cancel_no_stock') ?></button>
       <?php endif; ?>
     </div>
     <p id="cancelMsg" class="result"></p>
@@ -259,8 +260,8 @@ header_html('Edit record', 'history', base_url('admin/history.php'));
 <form class="card" method="post" data-confirm="delete-record">
   <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
   <input type="hidden" name="action" value="delete">
-  <button class="btn danger" type="submit">Delete record</button>
-  <span class="note" style="margin-left:10px">Removes the record and reverses its stock effect.</span>
+  <button class="btn danger" type="submit"><?= te('movement.delete') ?></button>
+  <span class="note" style="margin-left:10px"><?= te('movement.delete_hint') ?></span>
 </form>
 
 <?php if ($ord): ?>
@@ -273,21 +274,21 @@ header_html('Edit record', 'history', base_url('admin/history.php'));
   function send(returnStock, btn) {
     btn.disabled = true;
     msg.className = 'result';
-    msg.textContent = 'Cancelling…';
+    msg.textContent = QP.t('js.movement.cancelling');
     fetch(p.dataset.apiCancel, {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ csrf: p.dataset.csrf, order_id: +p.dataset.order,
                              return_stock: returnStock ? 1 : 0 })
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.ok) { msg.className = 'result err'; msg.textContent = d.error || 'Couldn’t cancel.'; btn.disabled = false; return; }
+      if (!d.ok) { msg.className = 'result err'; msg.textContent = d.error || QP.t('js.movement.err_cancel'); btn.disabled = false; return; }
       msg.className = 'result ok';
       msg.textContent = d.stock_returned
-        ? 'Cancelled. ' + d.returned.map(function (x) { return x.qty + ' × ' + x.name + ' to ' + x.location; }).join(', ')
-        : 'Cancelled.';
+        ? QP.t('js.movement.cancelled_back', { list: d.returned.map(function (x) { return QP.t('js.movement.line_to', { n: x.qty, name: x.name, loc: x.location }); }).join(', ') })
+        : QP.t('js.movement.cancelled');
       setTimeout(function () { location.reload(); }, 1400);
     }).catch(function () {
-      msg.className = 'result err'; msg.textContent = 'Offline. Nothing changed.'; btn.disabled = false;
+      msg.className = 'result err'; msg.textContent = QP.t('js.orders.offline_nothing'); btn.disabled = false;
     });
   }
 
@@ -300,6 +301,6 @@ header_html('Edit record', 'history', base_url('admin/history.php'));
 <?php endif; ?>
 
 <?php if (!empty($mv['edited_at'])): ?>
-  <p class="note">Edited by <strong><?= e($mv['editor']) ?></strong> at <?= e($mv['edited_at']) ?>.</p>
+  <p class="note"><?= strtr(te('movement.edited_by'), ['{who}' => '<strong>' . e($mv['editor']) . '</strong>', '{when}' => e($mv['edited_at'])]) ?></p>
 <?php endif; ?>
 <?php footer_html('history');
