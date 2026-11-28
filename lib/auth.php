@@ -2,6 +2,7 @@
 /** Session, login state, CSRF, and small view helpers. */
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/i18n.php';
 
 function boot(): void {
     if (session_status() === PHP_SESSION_NONE) {
@@ -29,7 +30,7 @@ function require_login(): array {
 
 function require_admin(): array {
     $u = require_login();
-    if ($u['role'] !== 'admin') { http_response_code(403); exit('Admins only.'); }
+    if ($u['role'] !== 'admin') { http_response_code(403); exit(t('common.err.admins_only')); }
     return $u;
 }
 

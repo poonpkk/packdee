@@ -60,22 +60,23 @@ function brand_logo(): string {
 /**
  * Full nav for the desktop sidebar / menu page. Keys identify the active tab.
  * [key, label, icon markup, url, adminOnly, group]. Grouped by when you use them:
- * Daily is the packing table, Look up answers "what happened", Manage is the shop.
+ * Group ids (shown via t('nav.grp.<id>')): daily is the packing table, lookup answers
+ * "what happened", manage is the shop.
  * Stock audit is linked from Inventory rather than the menu.
  */
 function nav_links(array $u): array {
     $links = [
-        ['home',     'Home',          icon('home'), base_url('index.php'),          false, ''],
-        ['pack',     'Pack',          icon('pack'), base_url('pack.php'),           false, 'Daily'],
-        ['refill',   'Refill racks',  icon('move'), base_url('refill.php'),         false, 'Daily'],
-        ['count',    'Count',         icon('count'), base_url('count.php'),          false, 'Daily'],
-        ['check',    'Check',         icon('check'), base_url('check.php'),          false, 'Look up'],
-        ['orders',   'Orders',        icon('orders'), base_url('orders.php'),         false, 'Look up'],
-        ['history',  'History',       icon('history'), base_url('admin/history.php'),  false, 'Look up'],
-        ['items',    'Inventory',     icon('inventory'), base_url('admin/index.php'),    true,  'Manage'],
-        ['analytics','Analytics',     icon('chart'), base_url('analytics.php'),       true,  'Manage'],
-        ['users',    'Users',         icon('users'), base_url('admin/users.php'),    true,  'Manage'],
-        ['settings', 'Settings',      icon('settings'), base_url('admin/settings.php'), true,  'Manage'],
+        ['home',     t('nav.home'),          icon('home'), base_url('index.php'),          false, ''],
+        ['pack',     t('nav.pack'),          icon('pack'), base_url('pack.php'),           false, 'daily'],
+        ['refill',   t('nav.refill'),  icon('move'), base_url('refill.php'),         false, 'daily'],
+        ['count',    t('nav.count'),         icon('count'), base_url('count.php'),          false, 'daily'],
+        ['check',    t('nav.check'),         icon('check'), base_url('check.php'),          false, 'lookup'],
+        ['orders',   t('nav.orders'),        icon('orders'), base_url('orders.php'),         false, 'lookup'],
+        ['history',  t('nav.history'),       icon('history'), base_url('admin/history.php'),  false, 'lookup'],
+        ['items',    t('nav.items'),     icon('inventory'), base_url('admin/index.php'),    true,  'manage'],
+        ['analytics',t('nav.analytics'),     icon('chart'), base_url('analytics.php'),       true,  'manage'],
+        ['users',    t('nav.users'),         icon('users'), base_url('admin/users.php'),    true,  'manage'],
+        ['settings', t('nav.settings'),      icon('settings'), base_url('admin/settings.php'), true,  'manage'],
     ];
     return array_values(array_filter($links, fn($l) => !$l[4] || $u['role'] === 'admin'));
 }
@@ -87,6 +88,7 @@ function nav_links(array $u): array {
  * cold-starts with empty history, and a deep link would strand the user.
  */
 function header_html(string $title, string $active = '', ?string $back = null, array $opts = []): void {
+    // $opts['i18n'] — key prefixes (e.g. 'js.pack.') the page's scripts read through QP.t().
     // $opts['body_class'] lets a full-screen tool (Pack) drop the top bar and size
     // itself to exactly one screen — see .pk-page in app.css.
     $bodyClass = trim((string)($opts['body_class'] ?? ''));
@@ -94,7 +96,7 @@ function header_html(string $title, string $active = '', ?string $back = null, a
     $u = current_user();
     $links = $u ? nav_links($u) : [];
     ?><!doctype html>
-<html lang="en">
+<html lang="<?= e(current_lang()) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -113,6 +115,7 @@ function header_html(string $title, string $active = '', ?string $back = null, a
 <?php // Deliberately blocking, in the head: the per-page scripts at the end of <body>
       // are not deferred, so anything deferred here would run AFTER them and QP.*
       // would be undefined when they initialise. The file is ~4KB. ?>
+<script>window.QP_I18N=<?= i18n_js_json((array)($opts['i18n'] ?? [])) ?>;</script>
 <script src="<?= e(asset_url('assets/app.js')) ?>"></script>
 </head>
 <body data-base="<?= e(base_url('')) ?>"<?= $bodyClass !== '' ? ' class="' . e($bodyClass) . '"' : '' ?>>
@@ -125,20 +128,20 @@ function header_html(string $title, string $active = '', ?string $back = null, a
     <a class="logo" href="<?= e(base_url('index.php')) ?>"><?= brand_logo() ?></a>
     <nav>
       <?php $grp = null; foreach ($links as $l): ?>
-        <?php if (($l[5] ?? '') !== '' && $l[5] !== $grp): $grp = $l[5]; ?><span class="nav-grp"><?= e($grp) ?></span><?php endif; ?>
+        <?php if (($l[5] ?? '') !== '' && $l[5] !== $grp): $grp = $l[5]; ?><span class="nav-grp"><?= te('nav.grp.' . $grp) ?></span><?php endif; ?>
         <a class="<?= $active === $l[0] ? 'active' : '' ?>" href="<?= e($l[3]) ?>"><span class="ic"><?= $l[2] ?></span><?= e($l[1]) ?></a>
       <?php endforeach; ?>
     </nav>
-    <div class="foot"><b><?= e($u['name']) ?></b><?= $u['role']==='admin' ? ' · Admin' : '' ?><br>
-      <a href="<?= e(base_url('logout.php')) ?>">Log out</a>
-      <span class="ver"><a href="<?= e(base_url('changelog.php')) ?>">PackDee v<?= e(defined('APP_VERSION') ? APP_VERSION : '?') ?> · by AI ดิวะ</a></span>
+    <div class="foot"><b><?= e($u['name']) ?></b><?= $u['role']==='admin' ? ' · ' . te('role.admin') : '' ?><br>
+      <a href="<?= e(base_url('logout.php')) ?>"><?= te('nav.logout') ?></a>
+      <span class="ver"><a href="<?= e(base_url('changelog.php')) ?>">PackDee v<?= e(defined('APP_VERSION') ? APP_VERSION : '?') ?> · <?= te('nav.by') ?></a></span>
     </div>
   </aside>
 
   <div class="main">
     <header class="topbar<?= $back !== null ? ' has-back' : '' ?>">
       <?php if ($back !== null): ?>
-        <a class="back" href="<?= e($back) ?>" aria-label="Back"><?= icon('back') ?></a>
+        <a class="back" href="<?= e($back) ?>" aria-label="<?= te('nav.back') ?>"><?= icon('back') ?></a>
         <span class="ptitle"><?= e($title) ?></span>
       <?php else: ?>
         <a class="logo" href="<?= e(base_url('index.php')) ?>"><?= brand_logo() ?></a>
@@ -160,11 +163,11 @@ function footer_html(string $active = ''): void {
 
   <!-- Same bottom nav for everyone; admin-only screens live in the Menu. -->
   <nav class="bottomnav">
-    <a class="<?= $active==='home'?'active':'' ?>" href="<?= e(base_url('index.php')) ?>"><span class="ic"><?= icon('home') ?></span>Home</a>
-    <a class="<?= $active==='check'?'active':'' ?>" href="<?= e(base_url('check.php')) ?>"><span class="ic"><?= icon('check') ?></span>Check</a>
-    <a class="center <?= $active==='pack'?'active':'' ?>" href="<?= e(base_url('pack.php')) ?>"><span class="ic"><?= icon('pack') ?></span>Pack</a>
-    <a class="<?= $active==='history'?'active':'' ?>" href="<?= e(base_url('admin/history.php')) ?>"><span class="ic"><?= icon('history') ?></span>History</a>
-    <a class="<?= $active==='menu'?'active':'' ?>" href="<?= e(base_url('menu.php')) ?>"><span class="ic"><?= icon('menu') ?></span>Menu</a>
+    <a class="<?= $active==='home'?'active':'' ?>" href="<?= e(base_url('index.php')) ?>"><span class="ic"><?= icon('home') ?></span><?= te('nav.home') ?></a>
+    <a class="<?= $active==='check'?'active':'' ?>" href="<?= e(base_url('check.php')) ?>"><span class="ic"><?= icon('check') ?></span><?= te('nav.check') ?></a>
+    <a class="center <?= $active==='pack'?'active':'' ?>" href="<?= e(base_url('pack.php')) ?>"><span class="ic"><?= icon('pack') ?></span><?= te('nav.pack') ?></a>
+    <a class="<?= $active==='history'?'active':'' ?>" href="<?= e(base_url('admin/history.php')) ?>"><span class="ic"><?= icon('history') ?></span><?= te('nav.history') ?></a>
+    <a class="<?= $active==='menu'?'active':'' ?>" href="<?= e(base_url('menu.php')) ?>"><span class="ic"><?= icon('menu') ?></span><?= te('nav.menu') ?></a>
   </nav>
 
 </div><!-- /.app -->

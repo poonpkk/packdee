@@ -56,7 +56,10 @@ function db(): PDO {
             // Log the real reason for the operator; never expose DB/host details to visitors.
             error_log('PackDee DB connection failed: ' . $e->getMessage());
             http_response_code(500);
-            exit('Database connection failed. Is MySQL running? Check the details in config.php.');
+            // Bilingual and hard-coded: the language setting itself lives in this database.
+            header('Content-Type: text/plain; charset=utf-8');
+            exit("เชื่อมต่อฐานข้อมูลไม่ได้ เปิด MySQL แล้วหรือยัง ตรวจข้อมูลใน config.php
+Database connection failed. Is MySQL running? Check the details in config.php.");
         }
     }
     return $pdo;

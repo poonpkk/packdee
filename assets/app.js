@@ -3,6 +3,24 @@
 
 /* ---------- QP: helpers the page scripts share ---------- */
 window.QP = (function () {
+  // UI text for this page, from lib/i18n.php (header_html emits window.QP_I18N).
+  // t('js.pack.units', {n: 3}) — "{n} unit|{n} units" picks by n; Thai has no plural.
+  var I18N = window.QP_I18N || {};
+  var dev = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), warned = {};
+  function t(key, vars) {
+    var s = I18N[key];
+    if (s == null) {
+      if (dev && !warned[key] && window.console) { warned[key] = 1; console.warn('i18n missing: ' + key); }
+      s = key;
+    }
+    s = String(s);
+    if (vars) {
+      if ('n' in vars && s.indexOf('|') >= 0) { var p = s.split('|'); s = (+vars.n === 1) ? p[0] : p.slice(1).join('|'); }
+      s = s.replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? String(vars[k]) : m; });
+    }
+    return s;
+  }
+
   // Escape any DB- or scan-derived text before it goes into innerHTML.
   // (Item names, source labels, and especially scanned values are untrusted —
   // a crafted QR must never be able to inject markup.)
@@ -81,16 +99,16 @@ window.QP = (function () {
     el.innerHTML =
       '<div class="dup-box">' +
         '<div class="dup-x">' + icon('alert') + '</div>' +
-        '<div class="dup-h" id="qpDupH">Already scanned</div>' +
+        '<div class="dup-h" id="qpDupH">' + esc(t('js.app.dup_title')) + '</div>' +
         '<div class="dup-track">' + esc(d.tracking || '') + '</div>' +
-        '<div class="dup-msg">' + esc(d.message || 'Already packed.') + '</div>' +
+        '<div class="dup-msg">' + esc(d.message || t('js.app.dup_msg')) + '</div>' +
         (bits.length ? '<div class="dup-meta">' + esc(bits.join(' · ')) + '</div>' : '') +
         (d.summary ? '<div class="dup-lines">' + esc(d.summary) + '</div>' : '') +
-        '<div class="dup-q">Same parcel?</div>' +
+        '<div class="dup-q">' + esc(t('js.app.dup_q')) + '</div>' +
         '<button type="button" class="btn primary big" id="qpDupSame">' +
-          'Same parcel. Don’t pack</button>' +
+          esc(t('js.app.dup_same')) + '</button>' +
         '<button type="button" class="btn ghost" id="qpDupDiff">' +
-          'Different parcel</button>' +
+          esc(t('js.app.dup_diff')) + '</button>' +
       '</div>';
     document.body.appendChild(el);
 
@@ -109,10 +127,10 @@ window.QP = (function () {
     diff.onclick = function () {
       if (diff.dataset.armed !== '1') {
         diff.dataset.armed = '1';
-        diff.textContent = 'Tap again to pack';
+        diff.textContent = t('js.app.dup_arm');
         setTimeout(function () {
           diff.dataset.armed = '';
-          diff.textContent = 'Different parcel';
+          diff.textContent = t('js.app.dup_diff');
         }, 4000);
         return;
       }
@@ -121,6 +139,7 @@ window.QP = (function () {
   }
 
   return {
+    t: t, lang: document.documentElement.lang || 'th',
     esc: esc, icon: icon, tone: tone, vibrate: vibrate, unlockAudio: unlockAudio, dupAlert: dupAlert,
     beep:    function () { vibrate(60);  tone({ type: 'square',   from: 880, peak: 0.25, dur: 0.16 }); },
     error:   function () { vibrate(180); tone({ type: 'sawtooth', from: 160, peak: 0.28, dur: 0.32 }); },
@@ -149,7 +168,8 @@ window.QP = (function () {
     if (!btn) { form.dataset.armed = '1'; form.submit(); return; }
 
     if (!btn.dataset.orig) btn.dataset.orig = btn.textContent;
-    btn.textContent = 'Tap again';
+    // "delete-…" forms say what the second tap does.
+    btn.textContent = QP.t(/^delete/.test(form.getAttribute('data-confirm') || '') ? 'js.app.tap_delete' : 'js.app.tap_again');
     btn.classList.add('arming');
     form.dataset.armed = '1';
 
@@ -238,3 +258,7 @@ window.QP = (function () {
     navigator.serviceWorker.register(base + 'sw.php', { scope: base }).catch(function () {});
   });
 })();
+
+/* ---------- Language for offline.html ----------
+   The offline page is static; it reads the shop's language from here. */
+try { localStorage.setItem('pd_lang', document.documentElement.lang || 'th'); } catch (e) {}
