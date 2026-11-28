@@ -465,7 +465,7 @@ $cur   = array_search($view, array_keys($steps), true);
     <dl class="ss-cred">
       <dt><?= ss_h(t('common.username')) ?></dt><dd><code><?= ss_h($done['username']) ?></code></dd>
       <dt><?= ss_h(t('common.pin')) ?></dt><dd><?= !empty($done['pin_default']) ? '<code>1234</code>' : ss_h(t('install.done.pin_chosen')) ?></dd>
-      <?php if ($done['demo']): ?><dt><?= ss_h(t('install.done.demo_packer')) ?></dt><dd><code>staff</code> / <code>1111</code></dd><?php endif; ?>
+      <?php if ($done['demo']): ?><dt><?= ss_h(t('install.done.demo_packer')) ?></dt><dd style="white-space:nowrap"><code>staff</code> / <code>1111</code></dd><?php endif; ?>
     </dl>
     <a class="btn primary big" href="login.php"><?= ss_h(t('install.done.open')) ?></a>
     <p class="note" style="margin:14px 0 6px"><?= ss_h(t('install.done.note')) ?></p>
